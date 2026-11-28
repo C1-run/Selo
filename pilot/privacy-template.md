@@ -1,4 +1,4 @@
-# Pilot data handling — written template (fill before any payment)
+# Pilot data handling — written template (fill before kickoff)
 
 | Field | Agreed value |
 |---|---|

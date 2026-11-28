@@ -1,5 +1,5 @@
 #!/bin/sh
-# Pilot readiness check — run before any paid offer is sent.
+# Pilot readiness check — run before any first-cohort pilot offer is sent.
 #
 # Gate 1: the rehearsal receipt verifies with a current release binary.
 # Gate 2: all four written templates have been filled in (no _fill_ left).
@@ -71,7 +71,7 @@ else
 fi
 
 if [ "$OPEN" -ne 0 ]; then
-  say "RESULT: NOT READY — do not send a paid offer"
+  say "RESULT: NOT READY — do not send a pilot offer"
   exit 1
 fi
-say "RESULT: READY — all three gates closed; a paid offer may be discussed"
+say "RESULT: READY — all three gates closed; the free first-cohort pilot may be discussed"

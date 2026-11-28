@@ -1,4 +1,4 @@
-# Pilot acceptance — written template (fill before payment)
+# Pilot acceptance — written template (fill before kickoff)
 
 | Field | Agreed value |
 |---|---|
@@ -36,8 +36,8 @@
 
 ## Failure path
 
-If any box cannot be ticked truthfully, **do not accept and do not pay**.
+If any box cannot be ticked truthfully, **do not accept and do not start**.
 C1 may fix the setup and produce another signed receipt; every run is kept
 as a record, including failed ones. There is no "retry until green" story:
-a rejection is reported as a rejection. Payment follows written acceptance
-only, and the CLI remains free and Apache-2.0 regardless of the outcome.
+a rejection is reported as a rejection. The first cohort remains free, and
+the CLI remains free and Apache-2.0 regardless of the outcome.

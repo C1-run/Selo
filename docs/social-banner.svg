@@ -14,9 +14,9 @@
     <path d="M272 322l22 22 40-46" fill="none" stroke="#020204" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
   <text x="420" y="270" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="110" font-weight="800" letter-spacing="10" fill="#e8e8ee" textLength="560" lengthAdjust="spacingAndGlyphs">SE<tspan fill="#00d4ff">LO</tspan></text>
-  <text x="424" y="330" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="27" fill="#8a8a99" textLength="640" lengthAdjust="spacingAndGlyphs">Every agent change. Signed, audited, verifiable.</text>
-  <rect x="424" y="368" width="300" height="46" rx="8" fill="rgba(0,212,255,0.08)" stroke="rgba(0,212,255,0.5)"/>
-  <text x="444" y="398" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="21" fill="#00d4ff">selo verify r.json</text>
+  <text x="424" y="330" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="25" fill="#8a8a99" textLength="700" lengthAdjust="spacingAndGlyphs">Audit the diff. Sign the verdict. Verify it yourself.</text>
+  <rect x="424" y="368" width="520" height="46" rx="8" fill="rgba(0,212,255,0.08)" stroke="rgba(0,212,255,0.5)"/>
+  <text x="444" y="398" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="20" fill="#00d4ff">selo verify r.json --pubkey &lt;fp&gt;</text>
   <text x="96" y="580" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="21" fill="#8a8a99" textLength="300" lengthAdjust="spacingAndGlyphs">github.com/C1-run/Selo</text>
   <text x="1184" y="580" text-anchor="end" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="21" fill="#8a8a99">Apache-2.0 · C1-run</text>
 </svg>

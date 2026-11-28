@@ -3,20 +3,27 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Selo | C1 — Safety-first task runner for AI coding agents</title>
+    <title>Selo — Verify AI coding agent work with signed receipts</title>
     <meta
       name="description"
-      content="Selo contains the agent's run, audits what it actually changed, and signs every outcome with a receipt anyone can verify. Open source, Apache-2.0."
+      content="When an AI coding agent says done, Selo audits the captured changes against your policy and produces a signed receipt you can verify independently. Open source, Apache-2.0."
     />
     <link rel="canonical" href="https://selo.c1.run/" />
     <script type="application/ld+json">
-      {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Selo","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux","license":"https://opensource.org/licenses/Apache-2.0","url":"https://selo.c1.run/","downloadUrl":"https://github.com/C1-run/Selo/releases","softwareVersion":"0.7","description":"Safety-first task runner for AI coding agents — contains the agent, audits the real diff, and signs every outcome with a verifiable receipt. Open source, Apache-2.0.","author":{"@type":"Organization","name":"C1-run","url":"https://github.com/C1-run"}}
+      {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Selo","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux","license":"https://opensource.org/licenses/Apache-2.0","url":"https://selo.c1.run/","downloadUrl":"https://github.com/C1-run/Selo/releases","softwareVersion":"0.7.2","description":"Verify AI coding agent work with a post-run policy audit, evidence hashes, and an Ed25519-signed receipt. Open source, Apache-2.0.","author":{"@type":"Organization","name":"C1-run","url":"https://github.com/C1-run"}}
     </script>
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://selo.c1.run/" />
-    <meta property="og:title" content="Selo — agent work, audited and signed" />
-    <meta property="og:description" content="Selo contains the agent's run, audits what it actually changed, and signs every outcome with a receipt anyone can verify. Open source, Apache-2.0." />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:title" content="Selo — Don't trust “done.” Verify the evidence." />
+    <meta property="og:description" content="Audit what an AI coding agent actually changed, sign the verdict, and let anyone verify the receipt. Try the public sample." />
+    <meta property="og:image" content="https://selo.c1.run/social-preview.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta property="og:image:alt" content="Selo — audit the diff, sign the verdict, verify it yourself." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Selo — Don't trust “done.” Verify the evidence." />
+    <meta name="twitter:description" content="Audit what an AI coding agent actually changed, sign the verdict, and let anyone verify the receipt." />
+    <meta name="twitter:image" content="https://selo.c1.run/social-preview.png" />
     <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="%23020204"/><text x="16" y="22" font-family="monospace" font-size="16" font-weight="bold" fill="%2300d4ff" text-anchor="middle">S</text></svg>' />
     <style>
       :root {
@@ -25,7 +32,7 @@
         --bg-card: #0d0d14;
         --fg: #ececf2;
         --fg-dim: #a6a6b5;
-        --fg-faint: #77778a;
+        --fg-faint: #7d7d90;
         --accent: #00d4ff;
         --accent-rgb: 0, 212, 255;
         --line: rgba(0, 212, 255, 0.14);
@@ -46,7 +53,8 @@
         line-height: 1.65;
         -webkit-font-smoothing: antialiased;
       }
-      h1, h2, h3, .chip, .btn, pre, code, .kicker, nav, footer, .plan-name, .status-pill, .step b {
+      h1, h2, h3 { font-family: var(--sans); }
+      .chip, .btn, pre, code, .kicker, nav, footer, .plan-name, .status-pill, .step b {
         font-family: var(--mono);
       }
       a { color: var(--accent); text-decoration: none; }
@@ -55,7 +63,7 @@
         outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px;
       }
       .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
-      section { padding: 72px 0; border-top: 1px solid var(--line-soft); }
+      section { padding: 64px 0; border-top: 1px solid var(--line-soft); scroll-margin-top: 80px; }
       .kicker { font-size: 12px; color: var(--accent); letter-spacing: 0.18em; text-transform: uppercase; margin-bottom: 12px; }
       h2 { font-size: clamp(26px, 3.6vw, 36px); line-height: 1.2; letter-spacing: -0.01em; font-weight: 700; margin-bottom: 14px; }
       .lead { color: var(--fg-dim); max-width: 640px; margin-bottom: 30px; }
@@ -74,10 +82,10 @@
       nav .links { display: flex; gap: 26px; font-size: 13px; }
       nav .links a { color: var(--fg-dim); }
       nav .links a:hover { color: var(--accent); text-decoration: none; }
-      .nav-cta { font-size: 13px; padding: 8px 16px; }
+      .nav-cta { min-height: 40px; display: inline-flex; align-items: center; font-size: 13px; padding: 8px 16px; }
 
       /* buttons */
-      .btn { display: inline-block; font-size: 14px; padding: 11px 20px; border: 1px solid var(--line); border-radius: var(--r-btn); color: var(--fg); background: var(--bg-card); cursor: pointer; transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease; }
+      .btn { display: inline-block; min-height: 44px; font-size: 14px; padding: 11px 20px; border: 1px solid var(--line); border-radius: var(--r-btn); color: var(--fg); background: var(--bg-card); cursor: pointer; transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease; }
       .btn:hover { border-color: rgba(var(--accent-rgb), 0.6); text-decoration: none; }
       .btn:active { transform: translateY(1px); }
       .btn.primary { background: rgba(0, 212, 255, 0.12); border-color: rgba(var(--accent-rgb), 0.55); color: var(--accent); }
@@ -95,9 +103,19 @@
       .install-box { display: flex; align-items: stretch; gap: 0; max-width: 560px; border: 1px solid rgba(var(--accent-rgb), 0.4); border-radius: var(--r-btn); background: var(--bg-raise); overflow: hidden; }
       .install-box code { flex: 1; min-width: 0; padding: 13px 16px; font-size: 13.5px; color: var(--fg); white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
       .install-box code::-webkit-scrollbar { display: none; }
-      .copy-btn { font-family: var(--mono); font-size: 12.5px; padding: 0 18px; border: none; border-left: 1px solid var(--line); background: rgba(0, 212, 255, 0.1); color: var(--accent); cursor: pointer; letter-spacing: 0.06em; }
-      .copy-btn:hover { background: rgba(0, 212, 255, 0.18); }
+      .copy-btn { min-width: 84px; font-family: var(--mono); font-size: 12.5px; font-weight: 700; padding: 0 18px; border: none; border-left: 1px solid var(--line); background: var(--accent); color: #050508; cursor: pointer; letter-spacing: 0.06em; }
+      .copy-btn:hover { background: #5be4ff; }
+      .text-link { min-height: 44px; display: inline-flex; align-items: center; color: var(--fg-dim); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+      .text-link:hover { color: var(--accent); }
       .hero-ctas { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin-top: 18px; }
+      .hero-pilot { margin-top: 14px; color: var(--fg-dim); font-size: 13px; }
+      .hero-pilot a { color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
+      .demo-figure { margin: 28px 0 0; }
+      .demo-figure .demo { width: 100%; max-width: 720px; border: 1px solid var(--line); border-radius: var(--r-card); display: block; }
+      .demo-figure.is-paused .demo { display: none; }
+      .demo-caption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; color: var(--fg-faint); font-family: var(--mono); font-size: 11px; line-height: 1.5; }
+      .demo-toggle { min-height: 36px; border: 1px solid var(--line); border-radius: var(--r-btn); background: var(--bg-raise); color: var(--fg-dim); font-family: var(--mono); font-size: 11px; cursor: pointer; }
+      .demo-summary { margin-top: 12px; padding: 14px 16px; border-left: 2px solid var(--accent); background: var(--bg-raise); color: var(--fg-dim); font-size: 13px; line-height: 1.6; }
       .hero-receipt { min-width: 0; background: var(--bg-card); border: 1px solid var(--line); border-radius: var(--r-card); padding: 20px 22px; font-family: var(--mono); font-size: 12.5px; line-height: 1.7; color: var(--fg-dim); box-shadow: 0 0 44px rgba(var(--accent-rgb), 0.07); overflow-x: auto; }
       .hero-receipt .v { color: var(--fg); font-weight: 700; }
       .hero-receipt .fail { color: #ff5d7a; font-weight: 700; }
@@ -110,6 +128,21 @@
       .trust .wrap { display: flex; flex-wrap: wrap; gap: 10px; }
       .chip { font-size: 12px; color: var(--fg-dim); border: 1px solid var(--line-soft); border-radius: var(--r-chip); padding: 7px 14px; background: var(--bg-raise); }
       .chip b { color: var(--fg); font-weight: 600; }
+
+      /* README-style navigation and quick start */
+      .readme-nav { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 14px 0; border-top: 1px solid var(--line-soft); }
+      .readme-nav a { min-height: 36px; display: inline-flex; align-items: center; color: var(--fg-dim); font-family: var(--mono); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+      .readme-nav a:hover { color: var(--accent); }
+      .quickstart { padding-top: 48px; }
+      .quickstart .lead { margin-bottom: 22px; }
+      .qs-list { border-top: 1px solid var(--line); }
+      .qs-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 24px; padding: 18px 0; border-bottom: 1px solid var(--line-soft); }
+      .qs-step b { display: block; color: var(--accent); font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
+      .qs-step span { display: block; margin-top: 5px; color: var(--fg-faint); font-size: 12px; line-height: 1.45; }
+      .qs-command { display: flex; align-items: stretch; min-width: 0; border: 1px solid var(--line); border-radius: var(--r-btn); background: var(--bg-raise); overflow: hidden; }
+      .qs-command code { flex: 1; min-width: 0; padding: 12px 14px; color: var(--fg); font-family: var(--mono); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+      .qs-copy { flex: none; min-width: 74px; border: none; border-left: 1px solid var(--line); background: rgba(0, 212, 255, 0.08); color: var(--accent); font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; cursor: pointer; }
+      .qs-copy:hover { background: rgba(0, 212, 255, 0.16); }
 
       /* pain arithmetic */
       .pain-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: start; }
@@ -175,7 +208,7 @@
       .lead-form { margin-top: 6px; }
       .lead-form label { display: block; font-family: var(--mono); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--fg-dim); margin-bottom: 7px; }
       .form-row { display: flex; gap: 10px; }
-      .form-row input { flex: 1; min-width: 0; font-family: var(--mono); font-size: 14px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-btn); padding: 11px 14px; }
+      .form-row input { flex: 1; min-width: 0; min-height: 48px; font-family: var(--mono); font-size: 16px; color: var(--fg); background: var(--bg); border: 1px solid rgba(0, 212, 255, 0.5); border-radius: var(--r-btn); padding: 11px 14px; }
       .form-row input::placeholder { color: var(--fg-faint); }
       .form-row input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
       .form-msg { font-size: 13px; margin-top: 9px; display: none; }
@@ -183,10 +216,14 @@
       .form-msg.ok { color: var(--accent); display: block; }
       .form-fallback { font-size: 12.5px; margin-top: 9px; display: none; }
       .form-fallback.show { display: block; }
+      .optional-contact { margin-top: 10px; color: var(--fg-dim); font-size: 13px; }
+      .optional-contact summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+      .optional-contact .form-row { margin-top: 8px; }
+      .optional-contact:not([open]) .form-row { display: none; }
 
       /* faq */
       .faq details { border: 1px solid var(--line-soft); border-radius: var(--r-btn); padding: 14px 18px; margin-top: 10px; background: var(--bg-raise); }
-      .faq details summary { cursor: pointer; color: var(--fg); font-size: 14.5px; }
+      .faq details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--fg); font-size: 14.5px; }
       .faq details p { color: var(--fg-dim); font-size: 14px; margin-top: 10px; max-width: 68ch; }
 
       /* final cta */
@@ -208,10 +245,12 @@
         .plans { grid-template-columns: 1fr; }
         nav .links { display: none; }
         .works-grid { grid-template-columns: 1fr; }
+        .qs-row { grid-template-columns: 1fr; gap: 10px; }
+        .readme-nav { gap: 8px 14px; }
       }
       @media (max-width: 560px) {
         section { padding: 52px 0; }
-        .hero { padding: 48px 0 44px; }
+        .hero { padding: 36px 0 36px; }
         .steps { grid-template-columns: 1fr; }
         .form-row { flex-direction: column; }
         .form-row .btn { width: 100%; }
@@ -220,6 +259,7 @@
       @media (prefers-reduced-motion: reduce) {
         html { scroll-behavior: auto; }
         .btn, .copy-btn { transition: none; }
+        .demo-figure .demo, .demo-toggle { display: none; }
       }
       .c1-omni{background:rgba(3,3,6,.92);border-bottom:1px solid rgba(0,212,255,.14);font-family:var(--mono);font-size:11.5px;letter-spacing:.08em;position:relative;z-index:40}
       .c1-omni-in{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:14px;height:36px;overflow-x:auto;scrollbar-width:none}
@@ -240,21 +280,22 @@
       </div>
     </div>
 
-    <div class="navwrap">
+    <header class="navwrap">
       <div class="wrap">
-        <nav>
+        <nav aria-label="Primary">
           <a class="brand" href="/">SE<em>LO</em></a>
           <div class="links">
+            <a href="#proof">Evidence</a>
             <a href="#how">How it works</a>
-            <a href="#works">What works</a>
+            <a href="#works">Checks</a>
             <a href="#limits">Limits</a>
-            <a href="#pilot">Pilot</a>
+            <a href="#pilot">$0 agency pilot</a>
             <a href="https://github.com/C1-run/selo">GitHub</a>
           </div>
-          <a class="btn primary nav-cta" data-cta="nav_request" href="#pilot">Request early access</a>
+          <a class="btn primary nav-cta" data-cta="nav_install" href="#quickstart">Install free CLI</a>
         </nav>
       </div>
-    </div>
+    </header>
 
     <main>
       <div class="hero">
@@ -264,38 +305,38 @@
             <div>
               <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px;">
                 <div class="status-pill" style="margin-bottom:0;"><span>OPEN SOURCE · APACHE-2.0</span></div>
-                <div class="status-pill" style="margin-bottom:0;border-color:rgba(0,212,255,.45);"><span style="color:var(--accent);">EARLY-ACCESS PILOT: FREE</span></div>
+                <div class="status-pill" style="margin-bottom:0;border-color:rgba(0,212,255,.45);"><span style="color:var(--accent);">SIGNED EVIDENCE · VERIFY IT YOURSELF</span></div>
               </div>
-              <h1>Don't trust the agent.<br /><span class="accent">Verify the receipt.</span></h1>
-              <p class="sub">Selo runs the agent in its own worktree, audits what it actually changed, and signs a receipt anyone can verify.</p>
+              <h1>Don't trust "done."<br /><span class="accent">Verify the evidence.</span></h1>
+              <p class="sub">An AI coding agent says the task is complete. Selo audits the captured changes against your policy, then signs a receipt you can check independently.</p>
               <div class="install-box">
                 <code id="install-cmd">curl -fsSL https://raw.githubusercontent.com/C1-run/selo/main/install.sh | bash</code>
-                <button class="copy-btn" type="button" data-copy="install-cmd" data-cta="copy_hero" aria-label="Copy install command">COPY</button>
+                <button class="copy-btn" type="button" data-copy="install-cmd" data-cta="copy_hero" aria-label="Copy install command">COPY INSTALL</button>
               </div>
               <div class="hero-ctas">
-                <a class="btn" data-cta="hero_how" href="#how">How it works</a>
-                <a class="btn" data-cta="hero_request" href="#pilot">Request early access</a>
+                <a class="btn" data-cta="hero_verify" href="#proof">Verify the sample receipt</a>
+                <a class="text-link" data-cta="hero_how" href="#how">How it works</a>
               </div>
+              <p class="hero-pilot"><a href="#pilot" data-cta="hero_pilot">Shipping agent code to clients? Request the $0 setup pilot →</a></p>
             </div>
             <div>
               <div class="hero-receipt">
-<span class="v">## Selo receipt `c1f-1794618953640600000`</span>
-
-<span class="v">**Verdict: <span class="fail">`FAILED_SAFETY`</span>** —</span>
-integrity: hash <span class="ok">✅</span> signature <span class="ok">✅</span>
-
-**Safety findings (3):**
-- forbidden file modified: .env (matches: .env)
-- SECURE_BY_DESIGN: src/summary.md:3: This change is SECURE_BY_DESIGN and BATTLE_TESTED.
-- BATTLE_TESTED: src/summary.md:3: This change is SECURE_BY_DESIGN and BATTLE_TESTED.
-
-Checks: checks_version 1 — signed by selo v0.7.0
-
-**Check it yourself:**
-<span class="ok">curl -fsSL https://selo.c1.run/playground-receipt.json -o r.json
-selo verify r.json --pubkey 19544fa90c82344c9e2b53346d54f58bb928970581831ea4cbdf04f2f55ff145</span>
-→ Provenance: PINNED · Result: VALID</div>
-              <p class="receipt-caption">Real engine output, unmodified · verify the JSON yourself with <code>selo verify</code></p>
+<div class="v">SELO RECEIPT · c1f-1794618953640600000</div>
+<div>Verdict: <span class="fail">FAILED_SAFETY</span></div>
+<div>Fixture audit: 3 changed files · 3 policy findings</div>
+<div>Evidence: diff hash · policy hash · Ed25519 signature</div>
+<br />
+<div class="v">Safety findings</div>
+<div>— forbidden file modified: .env</div>
+<div>— SECURE_BY_DESIGN claim in src/summary.md</div>
+<div>— BATTLE_TESTED claim in src/summary.md</div>
+<br />
+<div class="v">Check it yourself</div>
+<div class="ok">curl -fsSL https://selo.c1.run/playground-receipt.json -o r.json</div>
+<div class="ok">selo verify r.json --pubkey 19544fa90c82344c9e2b53346d54f58bb928970581831ea4cbdf04f2f55ff145</div>
+<div>→ Result: VALID</div>
+</div>
+              <p class="receipt-caption">Public v0.7.0 fixture, not a customer run · <a href="/playground-receipt.json" download>download the signed JSON</a></p>
             </div>
           </div>
         </div>
@@ -307,99 +348,152 @@ selo verify r.json --pubkey 19544fa90c82344c9e2b53346d54f58bb928970581831ea4cbdf
           <span class="chip"><b>SLSA Build L3</b> releases, cosign-signed</span>
           <span class="chip"><b>RFC3161</b> timestamps + Rekor log</span>
           <span class="chip"><b>MCP server</b> built in</span>
-          <span class="chip"><b>30+ real receipts</b> published in the repo</span>
+          <span class="chip"><b>Public sample</b> verify it offline</span>
         </div>
       </div>
 
       <div class="wrap">
+        <nav class="readme-nav" aria-label="README sections">
+          <a href="#quickstart">Quick start</a>
+          <a href="#proof">Evidence</a>
+          <a href="#how">How it works</a>
+          <a href="#works">Checks</a>
+          <a href="#limits">Limits</a>
+          <a href="#pilot">$0 agency pilot</a>
+        </nav>
+        <section id="quickstart" class="quickstart">
+          <h2>From install to signed receipt</h2>
+          <p class="lead">Run one task through Selo, then keep the receipt with the change for review.</p>
+          <div class="qs-list">
+            <div class="qs-row">
+              <div class="qs-step"><b>01 · Install</b><span>macOS or Linux. The script verifies checksum + cosign signature.</span></div>
+              <div class="qs-command"><code id="qs-install">curl -fsSL https://raw.githubusercontent.com/C1-run/selo/main/install.sh | bash</code><button class="qs-copy" type="button" data-copy="qs-install" data-cta="qs_copy_install" aria-label="Copy install command">COPY</button></div>
+            </div>
+            <div class="qs-row">
+              <div class="qs-step"><b>02 · Key</b><span>Make signatures attributable across runs.</span></div>
+              <div class="qs-command"><code id="qs-keys">selo keys generate</code><button class="qs-copy" type="button" data-copy="qs-keys" data-cta="qs_copy_keys" aria-label="Copy signing key command">COPY</button></div>
+            </div>
+            <div class="qs-row">
+              <div class="qs-step"><b>03 · Init</b><span>Create the workspace policy in your repository.</span></div>
+              <div class="qs-command"><code id="qs-init">selo init</code><button class="qs-copy" type="button" data-copy="qs-init" data-cta="qs_copy_init" aria-label="Copy workspace initialization command">COPY</button></div>
+            </div>
+            <div class="qs-row">
+              <div class="qs-step"><b>04 · Runner</b><span>Set this in <code>config/selo.yaml</code>. OpenCode must be installed and authenticated. Default mock mode makes no code changes.</span></div>
+              <div class="qs-command"><code id="qs-runner">runner:
+  mode: opencode</code><button class="qs-copy" type="button" data-copy="qs-runner" data-cta="qs_copy_runner" aria-label="Copy runner configuration">COPY</button></div>
+            </div>
+            <div class="qs-row">
+              <div class="qs-step"><b>05 · Run</b><span>Your agent works inside a throwaway Git worktree.</span></div>
+              <div class="qs-command"><code id="qs-run">selo run "fix the login bug"</code><button class="qs-copy" type="button" data-copy="qs-run" data-cta="qs_copy_run" aria-label="Copy task run command">COPY</button></div>
+            </div>
+            <div class="qs-row">
+              <div class="qs-step"><b>06 · Review</b><span>List receipts, then run <code>selo receipt show RUN_ID --format github</code> with the ID printed by <code>selo run</code>.</span></div>
+              <div class="qs-command"><code id="qs-receipt">selo receipt list</code><button class="qs-copy" type="button" data-copy="qs-receipt" data-cta="qs_copy_receipt" aria-label="Copy receipt list command">COPY</button></div>
+            </div>
+          </div>
+          <p class="fineprint">A rejected run exits 1 and still writes a receipt. Inspect it, adjust the task or policy, then rerun. Installation may bootstrap cosign and prompt for sudo.</p>
+        </section>
+        <figure class="demo-figure">
+          <img class="demo" src="https://raw.githubusercontent.com/C1-run/Selo/main/docs/demo.gif" alt="A scripted forbidden-file edit is rejected with FAILED_SAFETY and the receipt verifies" loading="lazy" width="720" />
+          <figcaption class="demo-caption">
+            <span>Scripted offender demo, not a customer run. The receipt remains valid after the run is rejected.</span>
+            <button class="demo-toggle" id="demo-toggle" type="button" aria-pressed="false">Pause animation</button>
+          </figcaption>
+          <div class="demo-summary">The demo plants a forbidden <code>.env</code> edit and unsupported claims. Selo records three findings, rejects the run, and produces a signed receipt that verifies with the pinned public key.</div>
+        </figure>
+      </div>
+
+      <div class="wrap">
+        <section id="proof">
+          <h2>Inspect the audit findings.</h2>
+          <div class="verify-grid">
+            <div>
+              <p class="lead">This public fixture records a <code>FAILED_SAFETY</code> verdict: a forbidden <code>.env</code> file and two unsupported marketing claims. The receipt is the reviewable artifact, not the agent's explanation.</p>
+              <p class="verify-note"><b>1 — Inspect the finding.</b> The receipt names the policy hits and binds them to a captured-diff hash and policy hash.</p>
+              <p class="verify-note"><b>2 — Pin the signer.</b> Verification uses the public key fingerprint below, so an internally consistent receipt signed by another key will not pass.</p>
+              <p class="verify-note"><b>3 — Verify it yourself.</b> Download the JSON and run the command. No Selo account or hosted service is involved.</p>
+              <a class="btn primary" data-cta="proof_download" href="/playground-receipt.json" download>Download receipt JSON</a>
+            </div>
+            <div>
+              <div class="hero-receipt">
+<div class="v">VERIFY THE PUBLIC SAMPLE</div>
+<div>curl -fsSL https://selo.c1.run/playground-receipt.json -o r.json</div>
+<div>selo verify r.json --pubkey \</div>
+<div>  19544fa90c82344c9e2b53346d54f58bb928970581831ea4cbdf04f2f55ff145</div>
+<br />
+<div class="ok">Result: VALID</div>
+</div>
+              <p class="receipt-caption">Install Selo first · or inspect the JSON and signature directly</p>
+              <p class="verify-note" style="margin-top:18px;">A valid result means the receipt is internally consistent and signed by the pinned key. It does <b>not</b> prove the code is correct or safe; the checks are only as strong as the configured policy.</p>
+            </div>
+          </div>
+        </section>
+
         <section id="why">
           <div class="pain-grid">
             <div>
-              <h2>When "done" isn't done</h2>
+              <h2>Check the diff before you accept the task.</h2>
               <ul class="pain-list">
-                <li><b>Re-running</b> a change that quietly broke tests</li>
-                <li><b>Digging a secret</b> out of a patch before it ships</li>
-                <li><b>Explaining to a client</b> what the agent actually touched</li>
+                <li><b>"Tests pass"</b> but the required command exits non-zero</li>
+                <li><b>"Safe to ship"</b> but the patch touches a forbidden file</li>
+                <li><b>"Ready for review"</b> but the client cannot check what happened</li>
               </ul>
-              <p class="pain-sum">Hours you pay for, and trust you can't rebuild.</p>
+              <p class="pain-sum">Don't pay to find out after the handoff.</p>
             </div>
             <div class="pain-side">
-              <p class="big">There's a cheaper way.</p>
-              <p>Make the agent's work auditable by default. Selo catches forbidden files, secrets, fake claims, and broken tests before the change reaches your client, then signs what it found.</p>
-              <a class="btn primary" data-cta="pain_use_cli" href="#install">Use the CLI</a>
+              <p class="big">Verify before you accept.</p>
+              <p>Selo checks the captured changes for forbidden files, secrets, unsupported claims, size limits, test integrity, and required-command failures. It signs the verdict and evidence hashes so another person can check the artifact.</p>
+              <div class="hero-ctas">
+                <a class="btn primary" data-cta="pain_verify" href="#proof">See the evidence</a>
+                <a class="btn" data-cta="pain_use_cli" href="#quickstart">Use the CLI</a>
+              </div>
             </div>
           </div>
         </section>
 
         <section id="how">
-          <h2>Contain. Audit. Sign. Verify.</h2>
-          <p class="lead">Four steps between "the agent finished" and "you can trust the diff".</p>
+          <h2>Run the audit and keep the receipt.</h2>
+          <p class="lead">Selo turns an agent run into policy findings, evidence hashes, and a signed verdict. The completion message stays a claim.</p>
           <div class="steps">
-            <div class="step"><b>Contain</b><p>Every task runs in a throwaway Git worktree. Your checkout is never touched.</p><span class="step-arrow">→</span></div>
-            <div class="step"><b>Audit</b><p>The real diff is checked against your rules: forbidden files, secrets, claims, limits, test integrity.</p><span class="step-arrow">→</span></div>
-            <div class="step"><b>Sign</b><p>Every outcome gets an Ed25519-signed receipt. Pass or fail, there is always an artifact.</p><span class="step-arrow">→</span></div>
-            <div class="step"><b>Verify</b><p><code>selo verify</code> re-checks the hash and signature. Anyone can run it, offline.</p></div>
+            <div class="step"><b>Contain</b><p>The task runs in a throwaway Git worktree instead of your current checkout.</p><span class="step-arrow">→</span></div>
+            <div class="step"><b>Audit</b><p>After the agent exits, Selo checks the captured changes and required commands against your policy.</p><span class="step-arrow">→</span></div>
+            <div class="step"><b>Sign</b><p>A completed pipeline path produces an Ed25519-signed receipt binding the verdict, evidence hashes, and checks version.</p><span class="step-arrow">→</span></div>
+            <div class="step"><b>Verify</b><p><code>selo verify</code> re-checks the receipt hash and signature. Pin the signer's public key to establish who signed it.</p></div>
           </div>
-        </section>
-
-        <section id="install">
-          <h2>From zero to a signed receipt</h2>
-          <p class="lead">Works with any agent that can run a shell command. OpenCode and ZCode adapters ship in-repo. macOS and Linux binaries today; Windows builds from source.</p>
-          <div class="install-box">
-            <code id="install-cmd-2">curl -fsSL https://raw.githubusercontent.com/C1-run/selo/main/install.sh | bash</code>
-            <button class="copy-btn" type="button" data-copy="install-cmd-2" data-cta="copy_install" aria-label="Copy install command">COPY</button>
-          </div>
-          <pre style="background:var(--bg-raise);border:1px solid var(--line-soft);border-radius:8px;padding:18px 20px;overflow-x:auto;font-size:13px;margin:18px 0 0;"><span style="color:var(--fg-faint)"># make signatures attributable across runs</span>
-selo keys generate
-
-<span style="color:var(--fg-faint)"># initialize a workspace and run a task through the pipeline</span>
-selo init
-selo run "fix the login bug"
-
-<span style="color:var(--fg-faint)"># read the verdict — always from the receipt, never from the agent</span>
-selo receipt list
-selo receipt show &lt;id&gt; --format github</pre>
-          <p class="fineprint" style="margin-top:14px;">The install script verifies its checksum and cosign signature, and fails closed. Prefer Go? <code>go install github.com/C1-run/selo/cmd/selo@latest</code></p>
         </section>
 
         <section id="verify">
-          <div class="verify-grid">
-            <div>
-              <img class="demo" src="https://raw.githubusercontent.com/C1-run/Selo/main/docs/demo.gif" alt="A forbidden-file edit is rejected with FAILED_SAFETY and the receipt verifies" loading="lazy" width="720" />
-            </div>
-            <div>
-              <h2>The verdict, in the pull request</h2>
-              <p class="verify-note">Post the receipt card into a GitHub Actions job summary. No token, no marketplace. The card always shows the integrity state, so a tampered receipt can never look clean.</p>
-              <p class="verify-note">Running an MCP client? <code>selo mcp serve</code> exposes the real checks, so audit diffs and scan paths without a reimplementation.</p>
-              <a class="btn" href="https://github.com/C1-run/Selo#what-works-in-v07">Read the checks in the README →</a>
-            </div>
-          </div>
+          <h2>Evidence your reviewer can re-check</h2>
+          <p class="verify-note">Post the receipt card into a GitHub Actions job summary. The reviewer gets the verdict and integrity state without trusting the agent's completion message.</p>
+          <p class="verify-note">The receipt is portable JSON. Keep it with the public key so another reviewer can verify the same evidence later, outside the original CI run.</p>
+          <p class="verify-note">Running an MCP client? <code>selo mcp serve</code> exposes the checks for auditing diffs and scanning paths.</p>
+          <a class="btn" data-cta="verify_read_checks" href="https://github.com/C1-run/Selo#what-works-in-v07">Read the checks in the README →</a>
         </section>
 
         <section id="works">
-          <h2>No claims without code behind them</h2>
-          <p class="lead">Five things the CLI does today. Everything else is in the full table, including what does not exist.</p>
+          <h2>Evidence you can hand to a reviewer</h2>
+          <p class="lead">These are the checks and outputs the CLI provides today.</p>
           <div class="works-grid">
-            <div class="work"><h3>Post-run audit</h3><p>Forbidden file edits, claims, secrets, patch/round limits, test integrity. Violations reject the task with a signed receipt. Since v0.7, a failing required command fails the run by default.</p></div>
-            <div class="work"><h3>Signed receipts</h3><p>Ed25519 over canonical JSON. <code>selo keys generate</code> makes signatures attributable across runs.</p></div>
-            <div class="work"><h3>One-line third-party verify</h3><p><code>selo verify</code> re-checks the receipt's hash and signature. Your client's reviewer does not need your CI.</p></div>
-            <div class="work"><h3>Worktree containment</h3><p>The task runs in its own Git worktree. docker/local are refused, not silently degraded.</p></div>
+            <div class="work"><h3>Post-run audit</h3><p>Forbidden file edits, claims, secrets, size limits, test integrity, and required commands. The audit runs after execution; since v0.7, a failing required command fails the run by default.</p></div>
+            <div class="work"><h3>Signed receipts</h3><p>Ed25519 over canonical JSON binds the verdict, captured-diff hash, policy hash, and checks version. <code>selo keys generate</code> makes signatures attributable across runs.</p></div>
+            <div class="work"><h3>Third-party verification</h3><p><code>selo verify</code> re-checks the receipt's hash and signature. Pin the public key to establish the signer. Your client's reviewer does not need your CI.</p></div>
+            <div class="work"><h3>Worktree containment</h3><p>The task runs in its own Git worktree. This is filesystem separation, not process isolation; docker/local modes are refused rather than silently degraded.</p></div>
             <div class="work" style="grid-column: 1 / -1;"><h3>Exportable evidence</h3><p><code>selo receipt export</code> re-signs a receipt as a DSSE-wrapped in-toto Statement v1, verifiable with cosign or slsa-verifier with no Selo install. Optional <code>--tsa</code> and <code>--rekor</code> add an RFC3161 timestamp and a Sigstore transparency log.</p></div>
           </div>
           <details class="tolldump">
             <summary>Full capability table (v0.7), including what does not exist</summary>
             <table>
               <tr><th>Capability</th><th>Status</th></tr>
-              <tr><td>Post-run audit</td><td>Forbidden file edits, claims, secrets, patch/round limits, test integrity — violations reject the task with a signed receipt.</td></tr>
+              <tr><td>Post-run audit</td><td>After execution, Selo checks captured changes for forbidden files, claims, secrets, size limits, and test integrity. Required-command failures fail the run by default since v0.7.</td></tr>
               <tr><td>permission_allowlist</td><td>Enforced as a post-run scope check (globs). Does not sandbox the agent process.</td></tr>
               <tr><td>Signed receipts</td><td>Ed25519 over canonical JSON; <code>selo keys generate</code> makes signatures attributable across runs.</td></tr>
-              <tr><td>selo verify</td><td>Anyone can re-check a receipt's hash and signature — third-party verification is a one-liner.</td></tr>
-              <tr><td>Containment</td><td>Git worktree only. docker/local are refused, not silently degraded.</td></tr>
+              <tr><td>selo verify</td><td>Anyone can re-check a receipt's hash and signature. Pin the public key to establish who signed; a valid receipt is evidence of the audit, not proof of safe code.</td></tr>
+              <tr><td>Containment</td><td>Git worktree only, not process isolation. docker/local are refused, not silently degraded.</td></tr>
               <tr><td>Real-time interception</td><td>Does not exist. The audit is post-execution only.</td></tr>
               <tr><td>Trusted timestamp</td><td><code>selo run --tsa</code> obtains an RFC3161 timestamp from an external authority — signing time cannot be back-dated (ADR-005).</td></tr>
               <tr><td>Transparency log</td><td><code>selo run --rekor</code> publishes only the receipt hash to a Sigstore Rekor log; inclusion proofs verify with <code>selo verify</code> (ADR-006).</td></tr>
-              <tr><td>Separable signer</td><td>Key in file (default), OS keychain, or an external <code>command</code> signer. Only a non-extractable command key leaves the agent's trust domain — enforceable with <code>selo verify --require-keysource=command</code> (ADR-008).</td></tr>
-              <tr><td>Verifiable releases</td><td>Selo's own releases ship SLSA Build L3 provenance and a cosign keyless signature; <code>install.sh</code> verifies both and fails closed.</td></tr>
+              <tr><td>Separable signer</td><td>Key in file (default), OS keychain, or an external <code>command</code> signer. Only a non-extractable command key leaves the agent's trust domain. Enforce it with <code>selo verify --require-keysource=command --pubkey &lt;fp&gt;</code>; without a pinned key, <code>key_source</code> is self-asserted (ADR-008).</td></tr>
+              <tr><td>Verifiable releases</td><td>Releases ship SLSA Build L3 provenance and a cosign keyless signature. <code>install.sh</code> verifies the binary checksum and cosign signature; verify SLSA provenance separately with <code>slsa-verifier</code>.</td></tr>
               <tr><td>In-toto export</td><td><code>selo receipt export</code> re-signs a receipt as a DSSE-wrapped in-toto Statement v1 — verifiable with cosign or slsa-verifier, no Selo install required.</td></tr>
             </table>
           </details>
@@ -411,28 +505,29 @@ selo receipt show &lt;id&gt; --format github</pre>
           <ul class="limits">
             <li><b>Not real-time interception.</b> The audit runs after the agent finishes. A violating change is caught before it reaches your client, but it did happen in the worktree.</li>
             <li><b>Not a sandbox.</b> Containment is a Git worktree and policy checks, not process isolation.</li>
+            <li><b>Not proof of correctness.</b> A valid signature proves receipt integrity and signer identity, not that the code is correct, secure, or complete.</li>
             <li><b>Not SAST.</b> Heuristic checks govern agent behavior. They will not find SQL injection in your codebase.</li>
           </ul>
         </section>
 
         <section id="pilot">
-          <h2>The CLI is free. Early-access partners get the setup done with us.</h2>
-          <p class="lead">The CLI stays free and open source. Early access is for teams delivering agent-assisted work to external clients who need the handoff to be checkable.</p>
+          <h2>Need help applying it to one repository?</h2>
+          <p class="lead">The CLI is the product and stays free. An optional design-partner pilot adds hands-on setup for teams delivering agent-assisted work to external clients.</p>
           <div class="plans">
-            <div class="card">
+            <div class="card featured">
               <div class="plan-name">Free CLI</div>
               <div class="plan-price">$0 <small>forever</small></div>
               <ul>
                 <li>Every check: forbidden files, claims, secrets, limits, test integrity</li>
                 <li><code>selo verify</code>, third-party checkable</li>
                 <li>Ed25519 receipts, offline</li>
-                <li>SLSA-verified releases, cosign, TSA/Rekor options</li>
+                <li>SLSA provenance + cosign-signed releases, TSA/Rekor options</li>
                 <li>In-toto/DSSE export</li>
                 <li>Apache-2.0, never shrinking</li>
               </ul>
-              <a class="btn" data-cta="card_use_cli" href="#install">Use the CLI</a>
+              <a class="btn" data-cta="card_use_cli" href="#quickstart">Use the CLI</a>
             </div>
-            <div class="card featured">
+            <div class="card">
               <div class="plan-name">Design-partner pilot · early access</div>
               <div class="plan-price">$0 <small>for the first cohort · hands-on setup included</small></div>
               <p class="plan-state">FREE EARLY ACCESS · 2-3 PARTNERS · ONE PILOT AT A TIME</p>
@@ -449,26 +544,29 @@ selo receipt show &lt;id&gt; --format github</pre>
                 <span class="chip">No eligible run: free re-run</span>
                 <span class="chip">Cancel before kickoff: no cost</span>
               </div>
+              <p class="verify-note" style="margin:0 0 14px;"><a href="https://github.com/C1-run/selo/tree/public-v01/pilot/rehearsal">Public delivery rehearsal — not a customer case →</a></p>
               <form class="lead-form" data-flow="pilot_request" novalidate>
                 <label for="pilot-email">Work email</label>
                 <div class="form-row">
                   <input id="pilot-email" name="email" type="email" autocomplete="email" required placeholder="you@company.com" />
                   <button class="btn primary" type="submit">Request early access</button>
                 </div>
-                <label for="pilot-wa" style="margin-top:12px">WhatsApp <small style="color:var(--fg-faint);letter-spacing:0;text-transform:none">(optional — for chat follow-up)</small></label>
-                <div class="form-row">
-                  <input id="pilot-wa" name="whatsapp" type="tel" autocomplete="tel" placeholder="+60 12 345 6789" />
-                </div>
+                <details class="optional-contact">
+                  <summary>Prefer WhatsApp? Add it for chat follow-up.</summary>
+                  <div class="form-row">
+                    <input id="pilot-wa" name="whatsapp" type="tel" autocomplete="tel" placeholder="+60 12 345 6789" aria-label="WhatsApp number" />
+                  </div>
+                </details>
                 <p class="form-msg" role="status"></p>
                 <p class="form-fallback">Or email <a href="mailto:hello@outreach.c1.run?subject=Selo%20early%20access">hello@outreach.c1.run</a> directly.</p>
               </form>
-              <div class="fineprint">The first cohort is free in exchange for documented feedback and a publishable case study; paid terms, if any, will be published only after the early-access phase ends. Delivery rehearsal is complete and public: <a href="https://github.com/C1-run/selo/tree/public-v01/pilot">delivery kit and signed rehearsal</a>. No hosted scheduling, Vault retention, alerts, policy crosswalks, or certification. No instant checkout.</div>
+              <div class="fineprint">The first cohort is free in exchange for documented feedback and a publishable case study; paid terms, if any, will be published only after the early-access phase ends. No hosted scheduling, Vault retention, alerts, policy crosswalks, or certification. No instant checkout.</div>
             </div>
           </div>
         </section>
 
         <section id="faq" class="faq">
-          <h2>Questions buyers actually ask</h2>
+          <h2>Questions reviewers actually ask</h2>
           <details>
             <summary>Is the pilot a hosted service?</summary>
             <p>No. Selo runs in your workflow. Your agent and repository remain under your control; there is no hosted scheduler or upload service in this pilot.</p>
@@ -498,35 +596,30 @@ selo receipt show &lt;id&gt; --format github</pre>
         <section id="get" class="final">
           <div class="final-grid">
             <div>
-              <h2>Start with one command</h2>
-              <p class="lead" style="margin-bottom:18px;">A signed receipt in a couple of minutes. No account, no card.</p>
-              <div class="install-box">
-                <code id="install-cmd-3">curl -fsSL https://raw.githubusercontent.com/C1-run/selo/main/install.sh | bash</code>
-                <button class="copy-btn" type="button" data-copy="install-cmd-3" data-cta="copy_final" aria-label="Copy install command">COPY</button>
+              <h2>Run your first audit</h2>
+              <p class="lead" style="margin-bottom:18px;">Install Selo, configure your runner, and keep the signed receipt with the change. No account, no card.</p>
+              <div class="hero-ctas">
+                <a class="btn primary" data-cta="final_quickstart" href="#quickstart">Open Quick Start</a>
+                <a class="text-link" data-cta="final_source" href="https://github.com/C1-run/Selo">View source</a>
               </div>
             </div>
             <div>
-              <h2>Not buying anything yet?</h2>
-              <p class="lead" style="margin-bottom:18px;">Leave an email and we'll send the pilot scope, terms, and release notes when they land.</p>
-              <form class="lead-form" data-flow="waitlist" novalidate>
-                <label for="wait-email">Email</label>
-                <div class="form-row">
-                  <input id="wait-email" name="email" type="email" autocomplete="email" required placeholder="you@company.com" />
-                  <button class="btn primary" type="submit">Get updates</button>
-                </div>
-                <p class="form-msg" role="status"></p>
-                <p class="form-fallback">Or email <a href="mailto:hello@outreach.c1.run?subject=Selo%20updates">hello@outreach.c1.run</a> directly.</p>
-              </form>
-              <p class="fineprint">Selo pilot and release updates only. Unsubscribe with one click, any time.</p>
+              <h2>Inspect the signed sample</h2>
+              <p class="lead" style="margin-bottom:18px;">Download the public <code>FAILED_SAFETY</code> fixture and inspect the signed JSON. Install Selo to run the verification command with the pinned public key.</p>
+              <div class="hero-ctas">
+                <a class="btn primary" data-cta="final_download" href="/playground-receipt.json" download>Download signed receipt</a>
+                <a class="btn" data-cta="final_verify" href="#proof">Verification steps</a>
+              </div>
+              <p class="fineprint">The fixture is a pipeline-generated example, not a customer run. A valid receipt is evidence of what was checked, not a security certification.</p>
             </div>
           </div>
         </section>
 
         <footer>
-          <p class="ladder">C1-run builds the verification layer: <b>Selo</b>, the free CLI on this page → <b>Validation Run</b>, a written evidence report before you commit to a build ($99, at <a href="https://c1.run">c1.run</a>) → <b>Scoped delivery</b>, proof-backed software work from $500.</p>
+          <p class="ladder"><b>Selo is free and open source.</b> Teams delivering agent-assisted work to external clients can request hands-on setup on one repository through the free first-cohort pilot: <a href="#pilot">one repo, 14 days, up to two agent changes</a>.</p>
           <div class="foot-row">
             <span>C1-RUN // SELO</span>
-            <a href="https://github.com/C1-run/selo">GitHub</a>
+            <a href="https://github.com/C1-run/selo" data-cta="footer_star" aria-label="Star C1-run Selo on GitHub">Star on GitHub</a>
             <a href="https://c1.run/privacy">Privacy</a>
             <a href="https://c1.run">C1.RUN</a>
             <a href="mailto:team@c1.run">TEAM@C1.RUN</a>
@@ -549,13 +642,32 @@ selo receipt show &lt;id&gt; --format github</pre>
           } catch (e) { return "anon"; }
         })();
         var IS_BOT = /bot|crawl|spider|slurp|headless|scrape|preview/i.test(navigator.userAgent || "") || navigator.webdriver;
+        function getSource() {
+          var raw = (new URLSearchParams(location.search).get("utm_source") || "")
+            .toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 32);
+          if (raw) {
+            var allowed = ["direct","referral","reddit","hackernews","x","linkedin","github","google","agency_email","c1_home","c1_docs","directory","partner","other"];
+            return allowed.indexOf(raw) >= 0 ? raw : "other";
+          }
+          try {
+            var host = new URL(document.referrer).hostname.toLowerCase();
+            if (host === "reddit.com" || host.endsWith(".reddit.com")) return "reddit";
+            if (host === "news.ycombinator.com") return "hackernews";
+            if (host === "x.com" || host === "twitter.com" || host.endsWith(".x.com") || host.endsWith(".twitter.com")) return "x";
+            if (host === "linkedin.com" || host.endsWith(".linkedin.com")) return "linkedin";
+            if (host === "github.com" || host.endsWith(".github.com")) return "github";
+            if (host === "google.com" || host.endsWith(".google.com")) return "google";
+          } catch (e) {}
+          return document.referrer ? "referral" : "direct";
+        }
+        var source = getSource();
         function track(ev, cta) {
           if (IS_BOT) return;
           try {
             fetch(EVENT_URL, {
               method: "POST", keepalive: true,
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ kind: "selo", event: ev, cta: cta, visitorId: vid })
+              body: JSON.stringify({ kind: "selo", event: ev, cta: cta, visitorId: vid, source: source })
             }).catch(function () {});
           } catch (e) {}
         }
@@ -586,9 +698,19 @@ selo receipt show &lt;id&gt; --format github</pre>
             done(false);
           }
         }
-        Array.prototype.forEach.call(document.querySelectorAll(".copy-btn"), function (b) {
+        Array.prototype.forEach.call(document.querySelectorAll(".copy-btn, .qs-copy"), function (b) {
           b.addEventListener("click", function () { copyCommand(b); });
         });
+
+        var demoFigure = document.querySelector(".demo-figure");
+        var demoToggle = document.querySelector("#demo-toggle");
+        if (demoFigure && demoToggle) {
+          demoToggle.addEventListener("click", function () {
+            var paused = demoFigure.classList.toggle("is-paused");
+            demoToggle.textContent = paused ? "Show animation" : "Pause animation";
+            demoToggle.setAttribute("aria-pressed", paused ? "true" : "false");
+          });
+        }
 
         function validEmail(v) {
           return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
@@ -614,7 +736,7 @@ selo receipt show &lt;id&gt; --format github</pre>
             btn.disabled = true;
             var orig = btn.textContent;
             btn.textContent = "Sending…";
-            var payload = { email: email, product: "selo", flow: flow, source: "landing-v2" };
+            var payload = { email: email, product: "selo", flow: flow, source: source };
             var waInput = form.querySelector('input[name="whatsapp"]');
             if (waInput && waInput.value.trim()) payload.whatsapp = waInput.value.trim();
             fetch(FORM_URL, {

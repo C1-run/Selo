@@ -1,12 +1,13 @@
-# Selo Design-Partner Pilot — Standard Written Scope (offer v1.0)
+# Selo First-Cohort Team Pilot — Standard Written Scope (offer v1.1)
 
-Date: 2026-11-19 · Provider: C1 (c1.run, team@c1.run) · Product: Selo v0.7.x, github.com/C1-run/Selo (Apache-2.0)
+Date: 2026-11-28 · Provider: C1 (c1.run, team@c1.run) · Product: Selo v0.7.x, github.com/C1-run/Selo (Apache-2.0)
 
-Status: early access, manually delivered. This is the standard written offer issued on
-request. Client-specific fields (repository, approver, dates, paths, checks) are completed
-in a per-client instance of `scope-template.md` together with filled
-`privacy.md` / `ip.md` / `acceptance.md`, and all four are accepted in writing by both
-sides before any payment.
+Status: early access, manually delivered, first cohort free. This is the standard
+written offer issued on request. Client-specific fields (repository, approver,
+dates, paths, checks) are completed in a per-client instance of
+`scope-template.md` together with filled `privacy.md` / `ip.md` /
+`acceptance.md`, and all four are accepted in writing by both sides before
+kickoff.
 
 ## What Selo is (context)
 
@@ -37,14 +38,14 @@ post-run audit: not real-time interception, not a sandbox, not SAST.
 3. A written run summary: what was enforced, what the approver checked, friction found.
 4. A handoff note so the client's team keeps running Selo without C1.
 
-## Payment
+## First-cohort terms
 
-- USD 500, one time, prepaid: invoiced only after this scope and the privacy/IP/acceptance
-  terms are signed by both sides, and payment lands before work starts. No other fees
-  during the pilot.
-- Cancel before kickoff: full refund.
-- If no eligible agent-authored change runs within 14 days: full refund and one free
-  re-run after re-scope.
+- $0 for the first cohort, in exchange for documented feedback and a publishable
+  case study. No payment is collected during early access.
+- Cancel before kickoff: no cost.
+- If no eligible agent-authored change runs within 14 days: one free re-run
+  after re-scope.
+- Paid terms, if any, are published only after the early-access phase ends.
 
 ## Exclusions (not included, not promised)
 
@@ -67,9 +68,10 @@ post-run audit: not real-time interception, not a sandbox, not SAST.
 
 ## Process exhibits
 
-- Before work: a one-page recap (repository, changes, exact commands, reviewer, price,
-  no-change outcome) is emailed for confirmation, plus written code-owner authorization
-  for agent, Selo and C1 access. Both attach to the scope as exhibits.
+- Before work: a one-page recap (repository, changes, exact commands, reviewer,
+  first-cohort terms, no-change outcome) is emailed for confirmation, plus written
+  code-owner authorization for agent, Selo and C1 access. Both attach to the scope
+  as exhibits.
 
 ## Sign-off
 

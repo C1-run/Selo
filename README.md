@@ -17,7 +17,7 @@ task, and hands you a signed receipt.
 [![Go Reference](https://pkg.go.dev/badge/github.com/C1-run/selo.svg)](https://pkg.go.dev/github.com/C1-run/selo)
 [![Go Report Card](https://goreportcard.com/badge/github.com/C1-run/selo)](https://goreportcard.com/report/github.com/C1-run/selo)
 
-[Changelog](CHANGELOG.md) · [What works](#what-works-in-v07) · [Why not Selo](#why-not-selo) · [How it differs](#how-selo-differs-from-sigstore-slsa-and-code-review) · [Contributing](CONTRIBUTING.md) · [selo.c1.run](https://selo.c1.run)
+[Changelog](CHANGELOG.md) · [Quick Start](#quick-start-30-seconds) · [Honest limits](#honest-limits-read-before-adopting) · [How it differs](#how-selo-differs-from-sigstore-slsa-and-code-review) · [Contributing](CONTRIBUTING.md) · [selo.c1.run](https://selo.c1.run)
 
 ![Selo catches a forbidden-file edit: the task is rejected with FAILED_SAFETY, and the receipt verifies](docs/demo.gif)
 
@@ -39,30 +39,75 @@ touched), it was **caught** (a forbidden-file rule fired on the actual diff), an
 - **Surfaced.** Receipt cards render into GitHub job summaries and PR comments, where merge decisions happen.
 - **Embeddable.** `selo mcp serve` exposes the real checks to any MCP client.
 
-## Quick Start
+## Quick Start (30 seconds)
 
 ```bash
-# install — the script verifies the binary's checksum and cosign signature
-# before installing, and fails closed if either check fails
-# (or: go install github.com/C1-run/selo/cmd/selo@latest)
+# 1. Install (verifies SHA-256 + Sigstore cosign signature; bootstraps cosign if absent)
 curl -fsSL https://raw.githubusercontent.com/C1-run/Selo/main/install.sh | bash
+# or: go install github.com/C1-run/selo/cmd/selo@latest
 
-# one-time: make signatures attributable across runs
-selo keys generate   # writes ~/.selo/signing-key, which Selo then loads automatically — no env var needed
-
-# initialize a workspace and run a task
-selo init
-selo run "fix the login bug"
-
-# read the verdict — always from the receipt, never from the agent
-selo receipt show run-<id> --format text
-selo verify runs/run-<id>/receipt.json --pubkey <your-fingerprint>   # proves the signer
-
-# your fingerprint (sha256 of the public key) — share it out of band so others can verify:
-selo keys pub   # prints the public key; fingerprint = sha256 of that key
+# 2. Prove all safety controls fire (no repo setup needed)
+selo selftest
 ```
 
-## What works in v0.7
+### Use with any MCP coding client (Claude Code, Cursor, OpenCode, Kiro, Antigravity)
+
+Expose Selo's real checks over standard stdio MCP:
+
+```bash
+# Claude Code
+claude mcp add selo -- selo mcp serve
+```
+
+Or drop into your MCP config (`.mcp.json`, `.cursor/mcp.json`, `.kiro/settings/mcp.json`, Antigravity, etc.):
+
+```json
+{
+  "mcpServers": {
+    "selo": {
+      "command": "selo",
+      "args": ["mcp", "serve"]
+    }
+  }
+}
+```
+
+### Run & verify in your repo
+
+```bash
+selo keys generate                                          # one-time: writes ~/.selo/signing-key
+selo init                                                   # writes config/selo.yaml
+```
+
+Edit `config/selo.yaml` before a real run. Default mock mode makes no code changes.
+Use OpenCode (installed + authenticated), or `real` with an explicit command:
+
+```yaml
+runner:
+  mode: opencode
+```
+
+```bash
+selo run "fix the login bug"                                # runs in a throwaway git worktree
+selo receipt list                                           # find the receipt ID
+selo receipt show RUN_ID --format text                      # replace RUN_ID with the printed ID
+selo verify runs/run-RUN_ID/receipt.json --pubkey <fp>      # fp from `selo keys pub`
+```
+
+A rejected run exits 1 and still writes a receipt. Inspect it, adjust the task or policy,
+then rerun. Installation may bootstrap cosign and prompt for sudo.
+
+## Honest limits (read before adopting)
+
+- **Post-execution audit, not prevention.** Selo rejects violating changes inside a contained worktree; it does not intercept the agent mid-run.
+- **Worktree containment, not a sandbox.** `containment.strategy: docker` or `local` is refused with an error. If you need container isolation, pair Selo with one.
+- **Heuristics, not SAST.** Catches secrets, forbidden files, forbidden claims, scope violations, and test tampering — it does not find SQLi or CVEs.
+- **Local key trust domain.** Under the default `~/.selo/signing-key`, an agent running as the same OS user could read the key; receipts are *operator-signed, tamper-evident* unless delegated to an external signer (`SELO_SIGNER=command` + `selo verify --require-keysource=command --pubkey <fp>`). See [SECURITY.md](SECURITY.md#threat-model-what-a-receipt-does-and-does-not-prove).
+
+<details>
+<summary><strong>Full v0.7 capability &amp; threat-model reference (ADRs, TSA, Rekor, in-toto/DSSE)</strong></summary>
+
+### What works in v0.7
 
 | Capability | Status in v0.7 |
 |---|---|
@@ -124,6 +169,8 @@ Honest counterpoints — read these before adopting:
   honest ceiling under the default setup is *operator-signed, tamper-evident* evidence (see the
   trust-domain bullet above); the structural answer — an independent receiver (CI) co-signing the
   receipt — is designed for, not built yet.
+
+</details>
 
 ## How Selo differs from Sigstore, SLSA, and code review
 

@@ -78,8 +78,9 @@ forge:
     - "SOC2_COMPLIANT"
     - "SECURE_BY_DESIGN"
 
-  # runner.mode: "mock" (placeholder echo), "real" (configured command), or
-  # "opencode" (discover and run the OpenCode binary). Anything else is refused.
+  # runner.mode: "mock" (placeholder echo; diagnostic only), "real" (configured
+  # command), or "opencode" (discover and run the OpenCode binary). Anything else
+  # is refused. Set a real runner before using selo run for actual agent work.
   runner:
     mode: "mock"
 

@@ -1,17 +1,19 @@
-# Selo paid team pilot — delivery kit
+# Selo first-cohort team pilot — delivery kit
 
-**Status: deliverables first. NOT OPEN FOR PAYMENT.**
+**Status: deliverables first. FIRST COHORT FREE.**
 
-The landing page describes a *proposed* paid design-partner pilot. This kit
+The landing page describes a free first-cohort design-partner pilot. This kit
 exists so that the offer can actually be delivered with the existing
 open-source CLI — not as a promise of hosted features that do not exist.
-No payment is accepted until every item below is in place and the written
-terms are accepted by both sides.
+No payment is accepted during the first cohort. Written scope, privacy, IP and
+acceptance terms must be confirmed before kickoff.
 
 ## Offer boundary (must match the landing page)
 
-- USD 500 **one time**, only after written scope, privacy, IP and acceptance
-  terms are accepted. No instant checkout.
+- **$0 for the first cohort**, in exchange for documented feedback and a
+  publishable case study. Written scope, privacy, IP and acceptance terms are
+  confirmed before kickoff. No instant checkout. Paid terms, if any, are
+  published only after early access ends.
 - 14 days, one repository, up to two agent-authored changes.
 - C1 assists setup of the existing Selo CLI in the client's own workflow.
 - One named client-side technical approver inspects the signed receipt as
@@ -32,7 +34,7 @@ terms are accepted by both sides.
 | `rehearsal/verification.log` | Binary version, checksum, fingerprint and verifier output |
 | `rehearsal/APPROVER_REVIEW.md` | Honest guide to what the receipt proves and does not prove |
 | `rehearsal/receipt-dump.txt` | Human-readable rendering of the same signed receipt |
-| `check-gates.sh` | Executable readiness check — run it before any paid offer |
+| `check-gates.sh` | Executable readiness check — run it before any pilot offer |
 | `external-receipts.md` | Opt-in register for the external-receipt kill input (no telemetry) |
 | `change-request-template.md` | Written CR record: old/new scope text, version + hash, named re-approval |
 | `stage-record-template.md` | Universal step record: status, actor, UTC, evidence, decision, reason |
@@ -52,7 +54,7 @@ failures — are kept, never overwritten. See `rehearsal/seven-step-walkthrough.
 for the honest state: only step-01 material and one signed rehearsal receipt
 exist today; steps 02–07 are templates awaiting a real engagement.
 
-## Gate — do not send a paid offer until all three hold
+## Gate — do not send a pilot offer until all three hold
 
 Run `./check-gates.sh` (set `SELO=...` to use a specific binary). It must
 print `RESULT: READY`; any `NOT READY` line blocks the offer.
@@ -66,6 +68,7 @@ print `RESULT: READY`; any `NOT READY` line blocks the offer.
 3. The client's named technical approver is identified in `scope.md`, and
    the checklist in `rehearsal/APPROVER_REVIEW.md` has been walked through.
 
-If the agreed pilot cannot be delivered with the existing CLI, do not take
-payment. The CLI stays free and Apache-2.0; this pilot sells assisted setup
-and a recorded review, not a certificate, an answer, or a guarantee.
+If the agreed pilot cannot be delivered with the existing CLI, do not start
+it. The CLI stays free and Apache-2.0; the first-cohort pilot exchanges assisted
+setup and a recorded review for feedback and a publishable case study, not a
+certificate, an answer, or a guarantee.

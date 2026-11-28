@@ -1,4 +1,4 @@
-# Pilot scope — written template (fill before any payment)
+# Pilot scope — written template (fill before kickoff)
 
 | Field | Agreed value |
 |---|---|
@@ -13,7 +13,7 @@
 | Command / test checks to enable | _fill_ |
 | Named client-side technical approver | _fill_ |
 | Delivery contact on C1 side | team@c1.run |
-| Fee | USD 500, one time, payable only after this scope is accepted |
+| First-cohort terms | $0; documented feedback + publishable case study; no payment during early access |
 | Sign-off (both sides, date) | _fill_ |
 
 ## Included
@@ -34,5 +34,5 @@
 
 ## Amendments
 
-Any change to the repository, window, paths, checks, approver or fee must be
-agreed in writing before the work starts. No oral amendment.
+Any change to the repository, window, paths, checks, approver or first-cohort
+terms must be agreed in writing before the work starts. No oral amendment.

@@ -1,4 +1,4 @@
-# Pilot IP terms — written template (fill before any payment)
+# Pilot IP terms — written template (fill before kickoff)
 
 | Field | Agreed value |
 |---|---|
