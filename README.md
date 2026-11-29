@@ -6,10 +6,7 @@
   </picture>
 </p>
 
-**Don't trust the agent. Verify the receipt.**
-
-Your coding agent will eventually touch a file you told it not to. Selo catches it, rejects the
-task, and hands you a signed receipt.
+# Your AI coding agent says it's done. Selo shows you exactly what it did.
 
 [![CI](https://github.com/C1-run/Selo/actions/workflows/ci.yml/badge.svg)](https://github.com/C1-run/Selo/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/C1-run/Selo)](https://github.com/C1-run/Selo/releases)
@@ -17,62 +14,84 @@ task, and hands you a signed receipt.
 [![Go Reference](https://pkg.go.dev/badge/github.com/C1-run/selo.svg)](https://pkg.go.dev/github.com/C1-run/selo)
 [![Go Report Card](https://goreportcard.com/badge/github.com/C1-run/selo)](https://goreportcard.com/report/github.com/C1-run/selo)
 
-[Changelog](CHANGELOG.md) · [Quick Start](#quick-start-30-seconds) · [Honest limits](#honest-limits-read-before-adopting) · [How it differs](#how-selo-differs-from-sigstore-slsa-and-code-review) · [Contributing](CONTRIBUTING.md) · [selo.c1.run](https://selo.c1.run)
+[Changelog](CHANGELOG.md) · [Honest limits](#honest-limits-read-before-adopting) · [How it differs](#how-selo-differs-from-sigstore-slsa-and-code-review) · [Contributing](CONTRIBUTING.md) · [selo.c1.run](https://selo.c1.run)
 
-![Selo catches a forbidden-file edit: the task is rejected with FAILED_SAFETY, and the receipt verifies](docs/demo.gif)
-
-Selo runs any AI coding agent (OpenCode, Claude, GPT, …) in a throwaway worktree, audits **the real
-diff** against your rules after the agent finishes, and emits an Ed25519-signed receipt for every
-outcome — pass or fail. So the question stops being *"did the agent say it's done?"* and becomes
-*"can I check?"*
-
-Three things happened in that demo: the change was **contained** (your checkout was never
-touched), it was **caught** (a forbidden-file rule fired on the actual diff), and the rejection is
-**verifiable** — `selo verify` re-checks the content hash and signature, and so can anyone else.
-
-## Why Selo
-
-- **Contained.** Every task runs in a throwaway git worktree — the agent never touches your checkout.
-- **Audited.** Forbidden files, scope violations (allowlist globs), secrets, forbidden claims, patch/round limits, test tampering — checked on the real diff after the agent runs.
-- **Signed.** Every outcome gets an Ed25519-signed receipt over canonical JSON, with a content hash.
-- **Verifiable.** `selo verify --pubkey <fingerprint> <receipt.json>` lets anyone — not just you — prove the receipt was signed by the trusted key and not doctored. Without `--pubkey` it still checks internal consistency, but cannot prove who signed.
-- **Surfaced.** Receipt cards render into GitHub job summaries and PR comments, where merge decisions happen.
-- **Embeddable.** `selo mcp serve` exposes the real checks to any MCP client.
-
-## Quick Start (30 seconds)
+## See it in 10 seconds (no repo, no account, no API key)
 
 ```bash
-# 1. Install (verifies SHA-256 + Sigstore cosign signature; bootstraps cosign if absent)
+# Install — verifies SHA-256 + cosign signature, fails closed
 curl -fsSL https://raw.githubusercontent.com/C1-run/Selo/main/install.sh | bash
 # or: go install github.com/C1-run/selo/cmd/selo@latest
 
-# 2. Prove all safety controls fire (no repo setup needed)
+# Prove every safety control fires: plants a secret, .env edit, fake claim & deleted test
 selo selftest
 ```
 
-### Use with any MCP coding client (Claude Code, Cursor, OpenCode, Kiro, Antigravity)
+You'll see four violations caught, four receipts written, and `selo verify` confirming
+each one's signature. No setup required — this is Selo's guarantee about itself.
 
-Expose Selo's real checks over standard stdio MCP:
+## What it does
+
+Selo runs any AI coding agent (Claude Code, Cursor, OpenCode, GPT, …) in a **throwaway Git
+worktree** — your checkout is never touched. After the agent finishes, Selo audits **the real
+diff** against your rules and emits an Ed25519-signed receipt for every outcome, pass or fail.
+
+The question changes from *"did the agent say it's done?"* to *"can I prove what it did?"*
+
+```
+Receipt:    c1f-1791161998185566000
+Verdict:    FAILED_SAFETY   ← blocked a forbidden-file edit
+Diff hash:  OK
+Signature:  OK
+Result:     VALID           ← verifiable offline by anyone
+```
 
 ```bash
-# Claude Code
+# Anyone can re-check this — not just you
+selo verify runs/run-abc/receipt.json --pubkey <fingerprint>
+```
+
+![Selo catches a forbidden-file edit: the task is rejected with FAILED_SAFETY, and the receipt verifies](docs/demo.gif)
+
+## What it checks
+
+| Check | What fires |
+|---|---|
+| Forbidden files | Agent edited `.env`, a key file, or anything you declared off-limits |
+| Scope violations | Changed file is outside your `permission_allowlist` globs |
+| Secret scan | Hardcoded credential in the diff (with leetspeak/zero-width folding) |
+| Forbidden claims | Agent wrote "tests pass" or "no errors" when they don't |
+| Test tampering | Test deleted, skipped, or weakened to make a suite pass |
+| Required commands | `go test ./...` (or any command you configure) exited non-zero |
+| Patch/round limits | Agent exceeded the change budget you set |
+
+## Wire into your MCP client (Claude Code, Cursor, OpenCode, Kiro)
+
+```bash
+# Claude Code — one command
 claude mcp add selo -- selo mcp serve
 ```
 
-Or drop into your MCP config (`.mcp.json`, `.cursor/mcp.json`, `.kiro/settings/mcp.json`, Antigravity, etc.):
+Or add to your MCP config (`.mcp.json`, `.cursor/mcp.json`, `.kiro/settings/mcp.json`):
 
 ```json
 {
   "mcpServers": {
-    "selo": {
-      "command": "selo",
-      "args": ["mcp", "serve"]
-    }
+    "selo": { "command": "selo", "args": ["mcp", "serve"] }
   }
 }
 ```
 
-### Run & verify in your repo
+## Why Selo
+
+- **Contained.** Every task runs in a throwaway git worktree — the agent never touches your checkout.
+- **Audited.** Seven check categories run on the real diff after the agent finishes.
+- **Signed.** Every outcome gets an Ed25519-signed receipt over canonical JSON, with a content hash.
+- **Verifiable.** `selo verify --pubkey <fingerprint> <receipt.json>` lets anyone — not just you — prove the receipt was signed by the trusted key and not doctored.
+- **Surfaced.** Receipt cards render into GitHub job summaries and PR comments, where merge decisions happen.
+- **Embeddable.** `selo mcp serve` exposes the real checks to any MCP client.
+
+## Quick Start in your repo
 
 ```bash
 selo keys generate                                          # one-time: writes ~/.selo/signing-key
