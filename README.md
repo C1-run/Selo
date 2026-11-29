@@ -6,10 +6,7 @@
   </picture>
 </p>
 
-**Don't trust the agent. Verify the receipt.**
-
-Your coding agent will eventually touch a file you told it not to. Selo catches it, rejects the
-task, and hands you a signed receipt.
+# Your AI coding agent says it's done. Selo shows you exactly what it did.
 
 [![CI](https://github.com/C1-run/Selo/actions/workflows/ci.yml/badge.svg)](https://github.com/C1-run/Selo/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/C1-run/Selo)](https://github.com/C1-run/Selo/releases)
@@ -17,52 +14,119 @@ task, and hands you a signed receipt.
 [![Go Reference](https://pkg.go.dev/badge/github.com/C1-run/selo.svg)](https://pkg.go.dev/github.com/C1-run/selo)
 [![Go Report Card](https://goreportcard.com/badge/github.com/C1-run/selo)](https://goreportcard.com/report/github.com/C1-run/selo)
 
-[Changelog](CHANGELOG.md) · [What works](#what-works-in-v07) · [Why not Selo](#why-not-selo) · [Contributing](CONTRIBUTING.md) · [selo.c1.run](https://selo.c1.run)
+[Changelog](CHANGELOG.md) · [Honest limits](#honest-limits-read-before-adopting) · [How it differs](#how-selo-differs-from-sigstore-slsa-and-code-review) · [Contributing](CONTRIBUTING.md) · [selo.c1.run](https://selo.c1.run)
+
+## See it in 10 seconds (no repo, no account, no API key)
+
+```bash
+# Install — verifies SHA-256 + cosign signature, fails closed
+curl -fsSL https://raw.githubusercontent.com/C1-run/Selo/main/install.sh | bash
+# or: go install github.com/C1-run/selo/cmd/selo@latest
+
+# Prove every safety control fires: plants a secret, .env edit, fake claim & deleted test
+selo selftest
+```
+
+You'll see four violations caught, four receipts written, and `selo verify` confirming
+each one's signature. No setup required — this is Selo's guarantee about itself.
+
+## What it does
+
+Selo runs any AI coding agent (Claude Code, Cursor, OpenCode, GPT, …) in a **throwaway Git
+worktree** — your checkout is never touched. After the agent finishes, Selo audits **the real
+diff** against your rules and emits an Ed25519-signed receipt for every outcome, pass or fail.
+
+The question changes from *"did the agent say it's done?"* to *"can I prove what it did?"*
+
+```
+Receipt:    c1f-1791161998185566000
+Verdict:    FAILED_SAFETY   ← blocked a forbidden-file edit
+Diff hash:  OK
+Signature:  OK
+Result:     VALID           ← verifiable offline by anyone
+```
+
+```bash
+# Anyone can re-check this — not just you
+selo verify runs/run-abc/receipt.json --pubkey <fingerprint>
+```
 
 ![Selo catches a forbidden-file edit: the task is rejected with FAILED_SAFETY, and the receipt verifies](docs/demo.gif)
 
-Selo runs any AI coding agent (OpenCode, Claude, GPT, …) in a throwaway worktree, audits **the real
-diff** against your rules after the agent finishes, and emits an Ed25519-signed receipt for every
-outcome — pass or fail. So the question stops being *"did the agent say it's done?"* and becomes
-*"can I check?"*
+## What it checks
 
-Three things happened in that demo: the change was **contained** (your checkout was never
-touched), it was **caught** (a forbidden-file rule fired on the actual diff), and the rejection is
-**verifiable** — `selo verify` re-checks the content hash and signature, and so can anyone else.
+| Check | What fires |
+|---|---|
+| Forbidden files | Agent edited `.env`, a key file, or anything you declared off-limits |
+| Scope violations | Changed file is outside your `permission_allowlist` globs |
+| Secret scan | Hardcoded credential in the diff (with leetspeak/zero-width folding) |
+| Forbidden claims | Agent wrote "tests pass" or "no errors" when they don't |
+| Test tampering | Test deleted, skipped, or weakened to make a suite pass |
+| Required commands | `go test ./...` (or any command you configure) exited non-zero |
+| Patch/round limits | Agent exceeded the change budget you set |
+
+## Wire into your MCP client (Claude Code, Cursor, OpenCode, Kiro)
+
+```bash
+# Claude Code — one command
+claude mcp add selo -- selo mcp serve
+```
+
+Or add to your MCP config (`.mcp.json`, `.cursor/mcp.json`, `.kiro/settings/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "selo": { "command": "selo", "args": ["mcp", "serve"] }
+  }
+}
+```
 
 ## Why Selo
 
 - **Contained.** Every task runs in a throwaway git worktree — the agent never touches your checkout.
-- **Audited.** Forbidden files, scope violations (allowlist globs), secrets, forbidden claims, patch/round limits, test tampering — checked on the real diff after the agent runs.
+- **Audited.** Seven check categories run on the real diff after the agent finishes.
 - **Signed.** Every outcome gets an Ed25519-signed receipt over canonical JSON, with a content hash.
-- **Verifiable.** `selo verify --pubkey <fingerprint> <receipt.json>` lets anyone — not just you — prove the receipt was signed by the trusted key and not doctored. Without `--pubkey` it still checks internal consistency, but cannot prove who signed.
+- **Verifiable.** `selo verify --pubkey <fingerprint> <receipt.json>` lets anyone — not just you — prove the receipt was signed by the trusted key and not doctored.
 - **Surfaced.** Receipt cards render into GitHub job summaries and PR comments, where merge decisions happen.
 - **Embeddable.** `selo mcp serve` exposes the real checks to any MCP client.
 
-## Quick Start
+## Quick Start in your repo
 
 ```bash
-# install — the script verifies the binary's checksum and cosign signature
-# before installing, and fails closed if either check fails
-# (or: go install github.com/C1-run/selo/cmd/selo@latest)
-curl -fsSL https://raw.githubusercontent.com/C1-run/Selo/main/install.sh | bash
-
-# one-time: make signatures attributable across runs
-selo keys generate   # writes ~/.selo/signing-key, which Selo then loads automatically — no env var needed
-
-# initialize a workspace and run a task
-selo init
-selo run "fix the login bug"
-
-# read the verdict — always from the receipt, never from the agent
-selo receipt show run-<id> --format text
-selo verify runs/run-<id>/receipt.json --pubkey <your-fingerprint>   # proves the signer
-
-# your fingerprint (sha256 of the public key) — share it out of band so others can verify:
-selo keys pub   # prints the public key; fingerprint = sha256 of that key
+selo keys generate                                          # one-time: writes ~/.selo/signing-key
+selo init                                                   # writes config/selo.yaml
 ```
 
-## What works in v0.7
+Edit `config/selo.yaml` before a real run. Default mock mode makes no code changes.
+Use OpenCode (installed + authenticated), or `real` with an explicit command:
+
+```yaml
+runner:
+  mode: opencode
+```
+
+```bash
+selo run "fix the login bug"                                # runs in a throwaway git worktree
+selo receipt list                                           # find the receipt ID
+selo receipt show RUN_ID --format text                      # replace RUN_ID with the printed ID
+selo verify runs/run-RUN_ID/receipt.json --pubkey <fp>      # fp from `selo keys pub`
+```
+
+A rejected run exits 1 and still writes a receipt. Inspect it, adjust the task or policy,
+then rerun. Installation may bootstrap cosign and prompt for sudo.
+
+## Honest limits (read before adopting)
+
+- **Post-execution audit, not prevention.** Selo rejects violating changes inside a contained worktree; it does not intercept the agent mid-run.
+- **Worktree containment, not a sandbox.** `containment.strategy: docker` or `local` is refused with an error. If you need container isolation, pair Selo with one.
+- **Heuristics, not SAST.** Catches secrets, forbidden files, forbidden claims, scope violations, and test tampering — it does not find SQLi or CVEs.
+- **Local key trust domain.** Under the default `~/.selo/signing-key`, an agent running as the same OS user could read the key; receipts are *operator-signed, tamper-evident* unless delegated to an external signer (`SELO_SIGNER=command` + `selo verify --require-keysource=command --pubkey <fp>`). See [SECURITY.md](SECURITY.md#threat-model-what-a-receipt-does-and-does-not-prove).
+
+<details>
+<summary><strong>Full v0.7 capability &amp; threat-model reference (ADRs, TSA, Rekor, in-toto/DSSE)</strong></summary>
+
+### What works in v0.7
 
 | Capability | Status in v0.7 |
 |---|---|
@@ -124,6 +188,48 @@ Honest counterpoints — read these before adopting:
   honest ceiling under the default setup is *operator-signed, tamper-evident* evidence (see the
   trust-domain bullet above); the structural answer — an independent receiver (CI) co-signing the
   receipt — is designed for, not built yet.
+
+</details>
+
+## How Selo differs from Sigstore, SLSA, and code review
+
+Selo signs a different object. Sigstore and SLSA attestations answer *"where did this build
+artifact come from"* — build provenance. Code review (human or Copilot-style) answers *"does a
+reviewer like this change"*. Neither answers the question Selo is built for:
+
+**What did one agent run actually touch, did it violate the rules I set, and can a third party
+re-check that without trusting me?**
+
+- **Sigstore / cosign / SLSA** sign build artifacts and CI provenance — not an agent run's policy
+  audit. Selo reuses their formats (DSSE / in-toto export, Rekor transparency log) instead of
+  inventing new ones.
+- **Sandboxes** (containers, VMs) contain execution — they do not produce a portable, signed audit
+  of the diff.
+- **Agent code review** produces opinions — not a policy verdict bound to a content hash that
+  rejects the run.
+- **Claude Code hooks / Cursor rules** run inside one agent — Selo is cross-agent and post-run, so
+  the evidence survives outside any single vendor's tooling.
+
+If your question is build provenance, use Sigstore and SLSA — they are excellent, and Selo
+verifies against them. If your question is "can I hand an agent-authored change to someone who
+does not trust me", that is the gap Selo fills.
+
+## Does Selo reduce token burn?
+
+Not by intercepting the agent — the audit is post-run by design. But three mechanisms stop the
+most expensive loop: the agent claiming "done" while it is not.
+
+- **Iteration budget.** The policy's patch/round limits cap how many rounds one task may consume;
+  a run that exceeds them is rejected, so a runaway agent cannot loop unbounded inside a task.
+- **A hard verdict.** With `--commands` (on by default since v0.7), a failing test exits the run
+  as `FAILED_REQUIRED_COMMANDS`. The decision comes from the receipt, not from the agent's
+  optimism — which is usually what keeps you re-prompting.
+- **A record you can stop on.** The signed receipt is the artifact that says "this task is dead,
+  start a new one" — instead of another round of "try again".
+
+What it does not do: stop a run mid-flight. If an agent is burning tokens right now, Selo is not a
+kill switch; use your runner's timeout and budget for that. Selo makes the spend auditable and the
+verdict final.
 
 ## Use in CI
 
@@ -326,11 +432,11 @@ selo/
 
 ## Roadmap
 
-Selo is v0.6 — one maintainer, moving deliberately. The near-term focus is the
+Selo is v0.7 — one maintainer, moving deliberately. The near-term focus is the
 engine: tighter checks, and the pieces needed for anyone to verify a receipt
 independently. No accuracy claims until there is a dataset. See
 [CHANGELOG.md](CHANGELOG.md) for what shipped, and
-[What works](#what-works-in-v06) for the current capability list.
+[What works](#what-works-in-v07) for the current capability list.
 
 ## Development
 
@@ -339,6 +445,21 @@ make check    # build + vet + gofmt-check + full test suite
 make test     # SELO_HOME=$PWD go test ./... -count=1
 make build    # go build -o selo ./cmd/selo/
 ```
+
+## Uninstall / cleanup
+
+1. Remove the MCP server entry from your client config (e.g. `claude mcp remove selo`,
+   or delete the `selo` block from `.mcp.json` / your client's config file).
+2. Remove the binary: delete `$(go env GOPATH)/bin/selo` if installed via `go install`,
+   or the path printed by install.sh if installed via the script.
+3. Delete the policy file you added (`config/selo.yaml`) and any Git worktrees created
+   for runs (remove them with `git worktree remove <path>`).
+4. Receipts already written to disk and receipt cards already posted to GitHub job
+   summaries / PR comments are not removed by uninstalling — delete them manually if
+   you need them gone.
+
+Note: Selo does not modify Claude Code's own files; it reads your repo and runs agents
+in separate worktrees.
 
 ## License
 
