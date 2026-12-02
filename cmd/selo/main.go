@@ -269,6 +269,8 @@ func processOneTask(qm *queue.QueueManager, rw *receipt.ReceiptWriter, wtm *work
 			ExitCode: ocResult.ExitCode,
 			TimedOut: ocResult.TimedOut,
 			Duration: time.Duration(ocResult.DurationMs) * time.Millisecond,
+			Stdout:   ocResult.Stdout,
+			Stderr:   ocResult.Stderr,
 		}
 		opencodeModel = cfg.Forge.OpenCode.Model
 		opencodeAgent = cfg.Forge.OpenCode.Agent
@@ -280,6 +282,21 @@ func processOneTask(qm *queue.QueueManager, rw *receipt.ReceiptWriter, wtm *work
 		result = c1Runner.Run(context.Background())
 	}
 	finishTime := time.Now()
+
+	// 9a-persist. Write runner stdout/stderr to the run dir immediately after the
+	// agent exits. This is the first durable artifact, so it exists even when the
+	// pipeline aborts early (e.g. ExitCode -1 before any diff is captured).
+	if result.Stderr != "" || result.Stdout != "" {
+		runnerLogDir := filepath.Join(qm.RunsDir(), fmt.Sprintf("run-%s", taskID))
+		if mkErr := os.MkdirAll(runnerLogDir, 0755); mkErr == nil {
+			if result.Stderr != "" {
+				_ = os.WriteFile(filepath.Join(runnerLogDir, "runner-stderr.txt"), []byte(result.Stderr), 0644)
+			}
+			if result.Stdout != "" {
+				_ = os.WriteFile(filepath.Join(runnerLogDir, "runner-stdout.txt"), []byte(result.Stdout), 0644)
+			}
+		}
+	}
 
 	// 9b. Post-run binary discovery: if configured command is adapter (unknown kind),
 	// try to discover the underlying real binary via env/PATH for accurate metadata.
