@@ -528,7 +528,7 @@
               <a class="btn" data-cta="card_use_cli" href="#quickstart">Use the CLI</a>
             </div>
             <div class="card">
-              <div class="plan-name">Design-partner pilot · early access</div>
+              <div class="plan-name">Setup pilot · first cohort</div>
               <div class="plan-price">$0 <small>for the first cohort · hands-on setup included</small></div>
               <p class="plan-state">FREE EARLY ACCESS · 2-3 PARTNERS · ONE PILOT AT A TIME</p>
               <ul>
@@ -549,7 +549,7 @@
                 <label for="pilot-email">Work email</label>
                 <div class="form-row">
                   <input id="pilot-email" name="email" type="email" autocomplete="email" required placeholder="you@company.com" />
-                  <button class="btn primary" type="submit">Request early access</button>
+                  <button class="btn primary" type="submit">Request the $0 setup pilot</button>
                 </div>
                 <details class="optional-contact">
                   <summary>Prefer WhatsApp? Add it for chat follow-up.</summary>
@@ -561,6 +561,29 @@
                 <p class="form-fallback">Or email <a href="mailto:hello@outreach.c1.run?subject=Selo%20early%20access">hello@outreach.c1.run</a> directly.</p>
               </form>
               <div class="fineprint">The first cohort is free in exchange for documented feedback and a publishable case study; paid terms, if any, will be published only after the early-access phase ends. No hosted scheduling, Vault retention, alerts, policy crosswalks, or certification. No instant checkout.</div>
+            </div>
+
+            <div class="card">
+              <div class="plan-name">Selo Pro · notify me</div>
+              <div class="plan-price">Coming later <small>· no price set yet</small></div>
+              <p class="plan-state">NOT AVAILABLE YET · LEAVE YOUR EMAIL TO HEAR FIRST</p>
+              <ul>
+                <li>Scheduled monitoring — periodic agent runs on a cron</li>
+                <li>Receipt Vault — long-term signed receipt retention</li>
+                <li>Alerts — webhook or email on policy violations</li>
+                <li>Policy crosswalk — map checks to compliance controls</li>
+                <li>Team policy distribution and org-level RBAC</li>
+              </ul>
+              <div class="fineprint" style="margin-bottom:14px;">None of these features exist yet. The CLI checks and the verifier will never be paywalled. Free trial for everyone on this list when Pro opens.</div>
+              <form class="lead-form" data-flow="pro_waitlist" novalidate>
+                <label for="pro-email">Work email</label>
+                <div class="form-row">
+                  <input id="pro-email" name="email" type="email" autocomplete="email" required placeholder="you@company.com" />
+                  <button class="btn primary" type="submit">Notify me when Pro launches</button>
+                </div>
+                <p class="form-msg" role="status"></p>
+                <p class="form-fallback">Or email <a href="mailto:hello@outreach.c1.run?subject=Selo%20Pro%20waitlist">hello@outreach.c1.run</a> directly.</p>
+              </form>
             </div>
           </div>
         </section>
@@ -749,7 +772,7 @@
                 form.querySelector(".form-row").style.display = "none";
                 msg.className = "form-msg ok";
                 msg.textContent = flow === "pilot_request"
-                  ? "Request received. We'll reply from hello@outreach.c1.run with the early-access terms within 2 business days."
+                  ? "Request received. We'll reply with the written terms within 2 business days. You'll also hear first when Selo Pro launches."
                   : "Noted. Pilot scope and release notes will go to this address.";
               } else {
                 btn.disabled = false;
