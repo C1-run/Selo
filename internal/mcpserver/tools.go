@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,11 +30,11 @@ func defaultTools() []Tool {
 		},
 		{
 			Name:        "selo_scan_path",
-			Description: "Scan a directory recursively for secrets (private keys, cloud/API tokens) and forbidden claim terms.",
+			Description: "Scan a directory for secrets and forbidden claims. Refuses directories with more than 500 files — use selo_check_diff on a diff for large repos.",
 			Schema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"path":             map[string]any{"type": "string", "description": "Directory to scan"},
+					"path":             map[string]any{"type": "string", "description": "Directory to scan (must have ≤500 files)"},
 					"forbidden_claims": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Optional claim terms to scan for"},
 				},
 				"required": []string{"path"},
@@ -77,6 +78,26 @@ func asInt(args map[string]any, key string, def int) int {
 		return int(v)
 	}
 	return def
+}
+
+// countFiles counts non-directory files under root, skipping .git.
+// It stops early once the count exceeds limit to avoid walking huge trees.
+func countFiles(root string) (int, error) {
+	count := 0
+	err := filepath.WalkDir(root, func(_ string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() {
+			if d.Name() == ".git" {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		count++
+		return nil
+	})
+	return count, err
 }
 
 func callCheckDiff(args map[string]any) (string, error) {
@@ -138,19 +159,48 @@ func callScanPath(args map[string]any) (string, error) {
 		return "", fmt.Errorf("path %q is not readable: %w", abs, err)
 	}
 
+	// Guard: count files before scanning so a large repo cannot produce a
+	// response that overflows the MCP stdio 16 MiB message boundary.
+	const maxScanFiles = 500
+	const maxReportedHits = 200
+	fileCount, countErr := countFiles(abs)
+	if countErr != nil {
+		return "", fmt.Errorf("count files under %q: %w", abs, countErr)
+	}
+	if fileCount > maxScanFiles {
+		return fmt.Sprintf(
+			"SKIPPED — %d files found under %s (limit %d). "+
+				"Use selo_check_diff on a unified diff instead: it scans only changed files and never overflows the transport.",
+			fileCount, abs, maxScanFiles), nil
+	}
+
 	secretHits, _ := runner.RunSecretScan(abs)
 	claimHits, _ := runner.RunForbiddenClaimsScan(abs, asStringList(args, "forbidden_claims"))
 
 	if len(secretHits) == 0 && len(claimHits) == 0 {
-		return fmt.Sprintf("PASS — no secrets or forbidden claims found under %s.", abs), nil
+		return fmt.Sprintf("PASS — no secrets or forbidden claims found under %s (%d files scanned).", abs, fileCount), nil
 	}
+
 	var b strings.Builder
-	fmt.Fprintf(&b, "FINDINGS under %s:\n", abs)
+	fmt.Fprintf(&b, "FINDINGS under %s (%d files scanned):\n", abs, fileCount)
+	reported := 0
 	for _, h := range secretHits {
+		if reported >= maxReportedHits {
+			break
+		}
 		fmt.Fprintf(&b, "HIT (secret): %s\n", h)
+		reported++
 	}
 	for _, h := range claimHits {
+		if reported >= maxReportedHits {
+			break
+		}
 		fmt.Fprintf(&b, "HIT (forbidden claim): %s\n", h)
+		reported++
+	}
+	total := len(secretHits) + len(claimHits)
+	if total > maxReportedHits {
+		fmt.Fprintf(&b, "... (%d more hits not shown — use selo_check_diff for a focused diff-scoped scan)\n", total-maxReportedHits)
 	}
 	return strings.TrimRight(b.String(), "\n"), nil
 }

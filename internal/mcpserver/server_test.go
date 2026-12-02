@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"fmt"
 	"bytes"
 	"encoding/json"
 	"os"
@@ -109,5 +110,62 @@ func TestMCPPreflightTool(t *testing.T) {
 	text := resp[0]["result"].(map[string]any)["content"].([]any)[0].(map[string]any)["text"].(string)
 	if !strings.Contains(text, "EXCEEDS LIMITS") {
 		t.Errorf("expected limit violation, got: %s", text)
+	}
+}
+
+func TestMCPScanPathFileCountGuard(t *testing.T) {
+	// Build a temp dir with 501 files — should trigger the guard.
+	dir := t.TempDir()
+	for i := 0; i < 501; i++ {
+		name := filepath.Join(dir, fmt.Sprintf("file%04d.txt", i))
+		if err := os.WriteFile(name, []byte("content"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	params, _ := json.Marshal(map[string]any{
+		"name":      "selo_scan_path",
+		"arguments": map[string]any{"path": dir},
+	})
+	resp := runRequests(t, []string{
+		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":` + string(params) + `}`,
+	})
+	if len(resp) != 1 {
+		t.Fatalf("got %d responses, want 1", len(resp))
+	}
+	text := resp[0]["result"].(map[string]any)["content"].([]any)[0].(map[string]any)["text"].(string)
+	if !strings.Contains(text, "SKIPPED") {
+		t.Errorf("expected SKIPPED for oversized dir, got: %s", text)
+	}
+	if !strings.Contains(text, "selo_check_diff") {
+		t.Errorf("expected redirect to selo_check_diff, got: %s", text)
+	}
+}
+
+func TestMCPScanPathHitCap(t *testing.T) {
+	// Build a small dir (under 500 files) where every file has a secret-looking pattern.
+	// Even with many hits the response must stay bounded.
+	dir := t.TempDir()
+	for i := 0; i < 10; i++ {
+		name := filepath.Join(dir, fmt.Sprintf("creds%02d.txt", i))
+		// Each file has 30 lines that look like API keys to the scanner.
+		var content strings.Builder
+		for j := 0; j < 30; j++ {
+			fmt.Fprintf(&content, "AKIA%020d%d\n", i, j)
+		}
+		if err := os.WriteFile(name, []byte(content.String()), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	params, _ := json.Marshal(map[string]any{
+		"name":      "selo_scan_path",
+		"arguments": map[string]any{"path": dir},
+	})
+	resp := runRequests(t, []string{
+		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":` + string(params) + `}`,
+	})
+	text := resp[0]["result"].(map[string]any)["content"].([]any)[0].(map[string]any)["text"].(string)
+	// Response must be under 1 MiB regardless of hit count.
+	if len(text) > 1<<20 {
+		t.Errorf("response too large: %d bytes", len(text))
 	}
 }
