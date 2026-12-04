@@ -597,6 +597,30 @@ func processOneTask(qm *queue.QueueManager, rw *receipt.ReceiptWriter, wtm *work
 		MaxRounds:       maxRounds,
 	})
 
+	// 13a. Receipt integrity: clear runner_binary_kind / verified when the
+	// executed command does not match the discovered binary. The binary discovery
+	// step finds OpenCode on PATH even when the actual runner was ./offender.sh
+	// or any other command — recording that binary as "verified opencode" is
+	// misleading. Only assert kind/verified when CommandLog resolves to binInfo.Path.
+	if result.CommandLog != "" && binInfo.Path != "" {
+		// CommandLog is "command arg1 arg2…"; extract the command word.
+		cmdWord := result.CommandLog
+		if idx := strings.Index(cmdWord, " "); idx >= 0 {
+			cmdWord = cmdWord[:idx]
+		}
+		absCmd := cmdWord
+		if !filepath.IsAbs(cmdWord) {
+			if resolved, err := exec.LookPath(cmdWord); err == nil {
+				absCmd = resolved
+			}
+		}
+		if absCmd != binInfo.Path {
+			binInfo.Kind = runner.BinaryKindUnknown
+			binInfo.Verified = false
+			binInfo.Version = ""
+		}
+	}
+
 	// 13. Write receipt with all new fields
 	forgeReceipt := &receipt.ForgeReceipt{
 		ReceiptID:                receipt.GenerateReceiptID(),
