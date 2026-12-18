@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Team Receipt Vault — Selo Pro concept preview</title>
+    <meta name="description" content="Concept preview of the Selo Pro Team Receipt Vault: long-term signed receipt retention, violation alerts, and cross-repo audit history. Not available yet." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#0a0f13" />
+    <link rel="stylesheet" href="/site.css" />
+    <script src="/site.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="wrap">
+        <div class="brand-group">
+          <a class="brand" href="/" aria-label="Selo home">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2.5 4.5 5.5v6c0 4.6 3.2 8.6 7.5 10 4.3-1.4 7.5-5.4 7.5-10v-6L12 2.5Z"/>
+              <path d="m8.8 12 2.2 2.2 4.2-4.4"/>
+            </svg>
+            <span>SELO</span>
+          </a>
+          <span class="ver-pill">RECEIPT VAULT · PRO PREVIEW</span>
+        </div>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="/">Home</a>
+          <a href="/verify.html">Verifier</a>
+          <a href="/policy.html">Policy generator</a>
+          <a href="/solutions.html">Solutions</a>
+          <a href="/#quickstart">Quick start</a>
+        </nav>
+        <div class="nav-actions">
+          <a class="btn primary" href="#waitlist">Join Pro waitlist</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="page-hero">
+        <div class="wrap">
+          <div class="notice warn" style="margin-bottom:16px;">
+            <span><b>PRO CONCEPT PREVIEW — NOT AVAILABLE YET.</b> Selo Pro does not exist. Everything below is illustrative sample data from a design mockup; no hosted vault, alerts, or indexing runs today. The CLI checks and verifier are Apache-2.0 and will never be paywalled.</span>
+          </div>
+          <h1>Team Receipt Vault</h1>
+          <p>Long-term signed receipt retention, violation alerts, and cross-repo audit history — the planned Pro layer on top of the free CLI.</p>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="wrap" style="display:flex; flex-direction:column; gap:20px;">
+          <div class="toolbar">
+            <span class="kicker">ORG: ACME-ENGINEERING · SAMPLE DATA</span>
+            <span class="badge warn">ILLUSTRATIVE PREVIEW</span>
+          </div>
+
+          <div class="stat-grid">
+            <div class="stat"><span>Signed receipts</span><b>148</b></div>
+            <div class="stat"><span>Pass rate</span><b>91.9%</b></div>
+            <div class="stat"><span>Blocked runs</span><b>12</b></div>
+            <div class="stat"><span>Active repos</span><b>4</b></div>
+          </div>
+
+          <div class="split wide">
+            <div class="panel" style="padding:0; gap:0; overflow:hidden;">
+              <div class="filter-row" style="padding:14px 16px; border-bottom:1px solid var(--line-soft);">
+                <label class="sr-only" for="f-repo">Repository</label>
+                <select class="input" id="f-repo">
+                  <option value="all">All repositories</option>
+                  <option value="api-gateway">api-gateway</option>
+                  <option value="billing-service">billing-service</option>
+                  <option value="auth-core">auth-core</option>
+                  <option value="web-console">web-console</option>
+                </select>
+                <label class="sr-only" for="f-verdict">Verdict</label>
+                <select class="input" id="f-verdict">
+                  <option value="all">All verdicts</option>
+                  <option value="SUCCESS_WITH_RECEIPT">SUCCESS_WITH_RECEIPT</option>
+                  <option value="FAILED_SAFETY">FAILED_SAFETY</option>
+                  <option value="FAILED_REQUIRED_COMMANDS">FAILED_REQUIRED_COMMANDS</option>
+                </select>
+                <label class="sr-only" for="f-search">Search run ID or PR</label>
+                <input class="input" id="f-search" type="search" placeholder="Search run ID or PR…" style="flex:1; min-width:160px;" />
+              </div>
+              <div class="table-wrap" style="border:0; border-radius:0;">
+                <table class="data-table">
+                  <thead>
+                    <tr><th>Run ID</th><th>Repo</th><th>Agent</th><th>PR</th><th>Verdict</th><th>When</th></tr>
+                  </thead>
+                  <tbody id="vault-rows"></tbody>
+                </table>
+              </div>
+              <div class="empty-note" id="vault-empty" hidden>No sample rows match these filters.</div>
+            </div>
+
+            <div class="panel" aria-live="polite">
+              <span class="kicker">Receipt inspector</span>
+              <div id="inspector"></div>
+            </div>
+          </div>
+
+          <!-- Waitlist -->
+          <div class="panel" id="waitlist">
+            <div class="toolbar">
+              <div>
+                <h2>Hear first when Pro opens</h2>
+                <p style="margin-top:6px;">
+                  Leave a work email. You'll get pilot scope notes and release updates — and a free trial for
+                  everyone on this list when Pro opens. None of the Pro features exist yet; no price is set.
+                </p>
+              </div>
+              <form class="lead-form" data-flow="pro_waitlist" novalidate style="display:flex; flex-direction:column; gap:8px; min-width:280px; flex:1; max-width:420px;">
+                <label class="sr-only" for="vault-email">Work email for Pro waitlist</label>
+                <div class="field-row">
+                  <input id="vault-email" name="email" type="email" autocomplete="email" required placeholder="you@company.com" />
+                  <button class="btn primary" type="submit">Notify me when Pro launches</button>
+                </div>
+                <p class="form-msg" role="status" aria-live="polite"></p>
+                <p class="form-fallback">Or email <a href="mailto:hello@outreach.c1.run?subject=Selo%20Pro%20waitlist">hello@outreach.c1.run</a> directly.</p>
+              </form>
+            </div>
+            <p class="verify-caveat">
+              The free CLI already writes signed receipts locally under <code>runs/</code>. This preview is a
+              design concept for a hosted layer; it does not read, store, or upload anything.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <div class="footer-row">
+          <span>C1-RUN // SELO · APACHE-2.0</span>
+          <div class="links">
+            <a href="/">Landing</a>
+            <a href="/verify.html">Verifier</a>
+            <a href="/policy.html">Policy generator</a>
+            <a href="/solutions.html">Solutions</a>
+            <a href="/vault.html">Vault preview</a>
+            <a href="/directory.html">Directory preview</a>
+            <a href="https://github.com/C1-run/selo" rel="noopener">Star on GitHub</a>
+            <a href="https://c1.run/privacy" rel="noopener">Privacy</a>
+            <a href="https://c1.run" rel="noopener">C1.RUN</a>
+            <a href="mailto:team@c1.run">TEAM@C1.RUN</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        "use strict";
+        var $ = function (id) { return document.getElementById(id); };
+        var PINNED_FP = "19544fa90c82344c9e2b53346d54f58bb928970581831ea4cbdf04f2f55ff145";
+
+        var ROWS = [
+          { id: "c1f-1794620411", repo: "auth-core", agent: "opencode", pr: "#142", verdict: "SUCCESS_WITH_RECEIPT", when: "12-14 09:12", diff: "9f82b1d04e7c22c1a4f0b3d8e6c9a1b2d3e4f5a6a7c14a", policy: "4c19e88a11b02f7d3a5c6e8b9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d90d31e", hits: [] },
+          { id: "c1f-1794618953", repo: "billing-service", agent: "zcode", pr: "#88", verdict: "FAILED_SAFETY", when: "12-14 08:47", diff: "7f6f9a52c5fa7dc5a28a790352c8960d639882336f83769c0ee1b348332a14b1", policy: "8dc987f8b95050219b1ee60ab52340f947f2468f83e40a1b1327da5d5c3bf4ac", hits: ["forbidden file modified: .env (matches: .env)", "SECURE_BY_DESIGN: src/summary.md:3", "BATTLE_TESTED: src/summary.md:3"] },
+          { id: "c1f-1794601122", repo: "api-gateway", agent: "opencode", pr: "#219", verdict: "FAILED_REQUIRED_COMMANDS", when: "12-13 22:05", diff: "1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef01", policy: "4c19e88a11b02f7d3a5c6e8b9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d90d31e", hits: ["required command exited 1: go test ./..."] },
+          { id: "c1f-1794598207", repo: "web-console", agent: "opencode", pr: "#57", verdict: "SUCCESS_WITH_RECEIPT", when: "12-13 18:30", diff: "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef02", policy: "4c19e88a11b02f7d3a5c6e8b9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d90d31e", hits: [] },
+          { id: "c1f-1794591104", repo: "auth-core", agent: "zcode", pr: "#139", verdict: "SUCCESS_WITH_RECEIPT", when: "12-13 11:02", diff: "b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef03", policy: "4c19e88a11b02f7d3a5c6e8b9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d90d31e", hits: [] },
+          { id: "c1f-1794587730", repo: "billing-service", agent: "opencode", pr: "#85", verdict: "SUCCESS_WITH_RECEIPT", when: "12-12 17:44", diff: "c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0404", policy: "4c19e88a11b02f7d3a5c6e8b9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d90d31e", hits: [] },
+          { id: "c1f-1794582201", repo: "api-gateway", agent: "opencode", pr: "#214", verdict: "FAILED_SAFETY", when: "12-12 09:18", diff: "d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef050505", policy: "8dc987f8b95050219b1ee60ab52340f947f2468f83e40a1b1327da5d5c3bf4ac", hits: ["test file removed: internal/router/router_test.go"] },
+          { id: "c1f-1794576190", repo: "web-console", agent: "zcode", pr: "#54", verdict: "SUCCESS_WITH_RECEIPT", when: "12-11 20:26", diff: "e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef06060606", policy: "4c19e88a11b02f7d3a5c6e8b9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d90d31e", hits: [] }
+        ];
+
+        var selectedId = ROWS[0].id;
+
+        function verdictBadge(v) {
+          var span = document.createElement("span");
+          var cls = v === "SUCCESS_WITH_RECEIPT" ? "ok" : "bad";
+          span.className = "badge " + cls;
+          span.textContent = v;
+          return span;
+        }
+
+        function renderRows() {
+          var repo = $("f-repo").value;
+          var verdict = $("f-verdict").value;
+          var q = ($("f-search").value || "").trim().toLowerCase();
+          var list = ROWS.filter(function (r) {
+            if (repo !== "all" && r.repo !== repo) return false;
+            if (verdict !== "all" && r.verdict !== verdict) return false;
+            if (q && r.id.toLowerCase().indexOf(q) < 0 && r.pr.toLowerCase().indexOf(q) < 0) return false;
+            return true;
+          });
+          var tb = $("vault-rows");
+          tb.innerHTML = "";
+          $("vault-empty").hidden = list.length !== 0;
+          list.forEach(function (r) {
+            var tr = document.createElement("tr");
+            tr.setAttribute("data-selectable", "");
+            if (r.id === selectedId) tr.className = "is-selected";
+            var cells = [r.id, r.repo, r.agent, r.pr];
+            cells.forEach(function (c, i) {
+              var td = document.createElement("td");
+              if (i === 0 || i === 3) td.className = "mono";
+              td.textContent = c;
+              tr.appendChild(td);
+            });
+            var tdV = document.createElement("td");
+            tdV.appendChild(verdictBadge(r.verdict));
+            tr.appendChild(tdV);
+            var tdW = document.createElement("td");
+            tdW.className = "mono num";
+            tdW.textContent = r.when;
+            tr.appendChild(tdW);
+            tr.addEventListener("click", function () { selectedId = r.id; renderRows(); renderInspector(); });
+            tb.appendChild(tr);
+          });
+          if (list.length && !list.some(function (r) { return r.id === selectedId; })) {
+            selectedId = list[0].id;
+            renderInspector();
+          }
+        }
+
+        function kvRow(dl, k, val) {
+          var dt = document.createElement("dt"); dt.textContent = k;
+          var dd = document.createElement("dd"); dd.textContent = val || "—";
+          dl.appendChild(dt); dl.appendChild(dd);
+        }
+
+        function renderInspector() {
+          var r = ROWS.filter(function (x) { return x.id === selectedId; })[0] || ROWS[0];
+          var box = $("inspector");
+          box.innerHTML = "";
+
+          var head = document.createElement("div");
+          head.style.display = "flex";
+          head.style.flexWrap = "wrap";
+          head.style.gap = "8px";
+          head.style.alignItems = "center";
+          var id = document.createElement("span");
+          id.style.fontFamily = "var(--mono)";
+          id.style.fontSize = "13px";
+          id.textContent = r.id;
+          head.appendChild(id);
+          head.appendChild(verdictBadge(r.verdict));
+          box.appendChild(head);
+
+          var dl = document.createElement("dl");
+          dl.className = "kv";
+          dl.style.marginTop = "12px";
+          kvRow(dl, "Repository", r.repo);
+          kvRow(dl, "Agent", r.agent);
+          kvRow(dl, "Pull request", r.pr);
+          kvRow(dl, "Recorded", "2026-" + r.when + " (sample)");
+          kvRow(dl, "diff_sha256", r.diff);
+          kvRow(dl, "policy_hash", r.policy);
+          box.appendChild(dl);
+
+          if (r.hits.length) {
+            var k = document.createElement("span");
+            k.className = "kicker";
+            k.style.display = "block";
+            k.style.marginTop = "14px";
+            k.textContent = "Policy findings";
+            box.appendChild(k);
+            var ul = document.createElement("ul");
+            ul.className = "hits";
+            ul.style.marginTop = "6px";
+            r.hits.forEach(function (h) {
+              var li = document.createElement("li");
+              var m = document.createElement("span"); m.className = "mark bad"; m.textContent = "×";
+              var s = document.createElement("span"); s.textContent = h;
+              li.appendChild(m); li.appendChild(s); ul.appendChild(li);
+            });
+            box.appendChild(ul);
+          }
+
+          var k2 = document.createElement("span");
+          k2.className = "kicker";
+          k2.style.display = "block";
+          k2.style.marginTop = "16px";
+          k2.textContent = "Verify command";
+          box.appendChild(k2);
+          var bar = document.createElement("div");
+          bar.className = "install-bar";
+          bar.style.marginTop = "6px";
+          var code = document.createElement("code");
+          code.textContent = "selo verify runs/run-" + r.id + "/receipt.json --pubkey " + PINNED_FP;
+          var btn = document.createElement("button");
+          btn.className = "copy-btn";
+          btn.type = "button";
+          btn.textContent = "Copy";
+          btn.addEventListener("click", function () {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(code.textContent).then(function () {
+                btn.textContent = "COPIED";
+                setTimeout(function () { btn.textContent = "Copy"; }, 1500);
+              }, function () {});
+            }
+          });
+          bar.appendChild(code); bar.appendChild(btn);
+          box.appendChild(bar);
+
+          var note = document.createElement("p");
+          note.className = "verify-caveat";
+          note.style.marginTop = "10px";
+          note.textContent = "Sample values shown for the Pro concept preview. Real receipts are written locally by the free CLI under runs/.";
+          box.appendChild(note);
+        }
+
+        $("f-repo").addEventListener("change", renderRows);
+        $("f-verdict").addEventListener("change", renderRows);
+        $("f-search").addEventListener("input", renderRows);
+
+        /* Waitlist form: real endpoint, same payload contract as landing. */
+        var FORM_URL = "https://c1.run/api/leads";
+        var EVENT_URL = "https://c1.run/api/event";
+        function validEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v); }
+        Array.prototype.forEach.call(document.querySelectorAll("form.lead-form"), function (form) {
+          var flow = form.getAttribute("data-flow");
+          var input = form.querySelector("input[type=email]");
+          var msg = form.querySelector(".form-msg");
+          var fallback = form.querySelector(".form-fallback");
+          var btn = form.querySelector("button[type=submit]");
+          form.addEventListener("submit", function (e) {
+            e.preventDefault();
+            var email = (input.value || "").trim().toLowerCase();
+            msg.className = "form-msg";
+            msg.textContent = "";
+            fallback.className = "form-fallback";
+            if (!validEmail(email)) {
+              msg.className = "form-msg err";
+              msg.textContent = "Enter a valid email address.";
+              input.focus();
+              return;
+            }
+            btn.disabled = true;
+            var orig = btn.textContent;
+            btn.textContent = "Sending…";
+            fetch(FORM_URL, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email: email, product: "selo", flow: flow, source: "direct" })
+            }).then(function (res) {
+              if (res.ok) {
+                try {
+                  fetch(EVENT_URL, {
+                    method: "POST", keepalive: true,
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ kind: "selo", event: "lead", cta: "form_waitlist", source: "direct" })
+                  }).catch(function () {});
+                } catch (err) {}
+                input.style.display = "none";
+                btn.style.display = "none";
+                msg.className = "form-msg ok";
+                msg.textContent = "Noted. Pilot scope and release notes will go to this address.";
+              } else {
+                btn.disabled = false; btn.textContent = orig;
+                msg.className = "form-msg err";
+                msg.textContent = "Something went wrong on our side. Please email us directly:";
+                fallback.className = "form-fallback show";
+              }
+            }).catch(function () {
+              btn.disabled = false; btn.textContent = orig;
+              msg.className = "form-msg err";
+              msg.textContent = "Could not reach the server from here. Please email us directly:";
+              fallback.className = "form-fallback show";
+            });
+          });
+        });
+
+        renderRows();
+        renderInspector();
+      })();
+    </script>
+  </body>
+</html>

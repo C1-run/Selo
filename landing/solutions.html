@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Solutions &amp; use cases — Selo</title>
+    <meta name="description" content="Five high-trust workflows for signed Selo receipts: compliance audits, open-source PR filtering, agency handoffs, infrastructure gates, and post-incident forensics." />
+    <link rel="canonical" href="https://selo.c1.run/solutions.html" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://selo.c1.run/solutions.html" />
+    <meta property="og:title" content="Solutions &amp; use cases — Selo" />
+    <meta property="og:description" content="Five high-trust workflows for signed Selo receipts: compliance audits, open-source PR filtering, agency handoffs, infrastructure gates, and post-incident forensics." />
+    <meta property="og:image" content="https://selo.c1.run/social-preview.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta property="og:image:alt" content="Selo — signed safety receipts for AI coding agents: audit the diff, sign the verdict, verify the receipt." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Solutions &amp; use cases — Selo" />
+    <meta name="twitter:description" content="Five high-trust workflows for signed Selo receipts: compliance audits, open-source PR filtering, agency handoffs, infrastructure gates, and post-incident forensics." />
+    <meta name="twitter:image" content="https://selo.c1.run/social-preview.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#0a0f13" />
+    <link rel="stylesheet" href="/site.css" />
+    <script src="/site.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="wrap">
+        <div class="brand-group">
+          <a class="brand" href="/" aria-label="Selo home">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2.5 4.5 5.5v6c0 4.6 3.2 8.6 7.5 10 4.3-1.4 7.5-5.4 7.5-10v-6L12 2.5Z"/>
+              <path d="m8.8 12 2.2 2.2 4.2-4.4"/>
+            </svg>
+            <span>SELO</span>
+          </a>
+          <span class="ver-pill">SOLUTIONS</span>
+        </div>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="/">Home</a>
+          <a href="/verify.html">Verifier</a>
+          <a href="/policy.html">Policy generator</a>
+          <a href="/solutions.html" aria-current="page">Solutions</a>
+          <a href="/#quickstart">Quick start</a>
+        </nav>
+        <div class="nav-actions">
+          <a class="btn" href="/">← Back to landing</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="page-hero">
+        <div class="wrap">
+          <span class="kicker">Beyond PR diff checks</span>
+          <h1>One signed receipt. Five high-trust workflows.</h1>
+          <p>
+            Whenever an AI coding agent touches code, infrastructure, or client deliverables, Selo audits the real
+            diff against your policy and signs an Ed25519 receipt that binds what changed, which rules ran, and
+            which required commands passed. The policy changes per workflow; the mechanism does not.
+          </p>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="wrap">
+          <div class="toolbar" style="margin-bottom:20px;">
+            <div class="chip-row" role="tablist" aria-label="Filter workflows" id="uc-tabs">
+              <button class="chip-btn" role="tab" data-cat="all" aria-selected="true">All workflows (5)</button>
+              <button class="chip-btn" role="tab" data-cat="compliance" aria-selected="false">Compliance</button>
+              <button class="chip-btn" role="tab" data-cat="oss" aria-selected="false">Open source</button>
+              <button class="chip-btn" role="tab" data-cat="agency" aria-selected="false">Agencies</button>
+              <button class="chip-btn" role="tab" data-cat="infra" aria-selected="false">Infra &amp; DB</button>
+              <button class="chip-btn" role="tab" data-cat="forensics" aria-selected="false">Forensics</button>
+            </div>
+            <span class="kicker">APACHE-2.0 · ZERO VENDOR LOCK-IN</span>
+          </div>
+
+          <div class="uc-grid" id="uc-grid"></div>
+
+          <div class="panel" style="margin-top:28px;">
+            <div class="toolbar">
+              <div>
+                <h2>Same mechanism, different policy</h2>
+                <p style="margin-top:6px;">
+                  Start with a pre-built template or inspect a signed receipt in your browser — no install needed.
+                </p>
+              </div>
+              <div class="cta-row">
+                <a class="btn primary" href="/verify.html">Inspect sample receipt</a>
+                <a class="btn" href="/policy.html">Pick a starter template</a>
+              </div>
+            </div>
+            <p class="verify-caveat">
+              All workflows audit after the agent finishes inside a Git worktree. Selo is not a sandbox, not a SAST
+              scanner, and a valid receipt is evidence of what was checked — not proof that code is safe.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <div class="footer-row">
+          <span>C1-RUN // SELO · APACHE-2.0</span>
+          <div class="links">
+            <a href="/">Landing</a>
+            <a href="/verify.html">Verifier</a>
+            <a href="/policy.html">Policy generator</a>
+            <a href="/solutions.html">Solutions</a>
+            <a href="/vault.html">Vault preview</a>
+            <a href="/directory.html">Directory preview</a>
+            <a href="https://github.com/C1-run/selo" rel="noopener">Star on GitHub</a>
+            <a href="https://c1.run/privacy" rel="noopener">Privacy</a>
+            <a href="https://c1.run" rel="noopener">C1.RUN</a>
+            <a href="mailto:team@c1.run">TEAM@C1.RUN</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        "use strict";
+        var cases = [
+          {
+            cat: "compliance",
+            tag: "SOC 2 & ISO 27001",
+            title: "Regulated compliance audits",
+            desc: "Keep a tamper-evident record of every AI-assisted change: which files were allowed, which rules ran, and which commands passed — signed and verifiable long after the PR is closed.",
+            rule: "# tasks/change.md\nallowed_files:\n  - \"src/**\"\nforbidden_files:\n  - \"auth/**\"\n  - \"billing/**\"\ncommands:\n  - \"go test ./...\"",
+            outcome: "Auditor-ready JSON trail",
+            cta: "Use compliance template →",
+            href: "/policy.html?preset=compliance&stack=go"
+          },
+          {
+            cat: "oss",
+            tag: "OSS & BOUNTY TRIAGE",
+            title: "Open-source PR filtering",
+            desc: "Require an audited, signed receipt before maintainers spend time on external AI-assisted pull requests. Scope the agent to an allowlist and require the project's test command to pass.",
+            rule: "# config/selo.yaml\nforge:\n  require_commands_pass: true\n  opencode:\n    permission_allowlist:\n      - \"src/**\"",
+            outcome: "Unverified AI changes flagged before review",
+            cta: "Configure PR gate →",
+            href: "/policy.html?preset=oss"
+          },
+          {
+            cat: "agency",
+            tag: "CLIENT HANDOFFS",
+            title: "Agency & freelance delivery",
+            desc: "Hand clients a signed receipt alongside each milestone. The diff hash, policy hash, and verdict live in one JSON file they can verify offline without access to your CI or your machine.",
+            rule: "selo run \"ship checkout fix\" \\\n  --forbidden-files .env \\\n  --forbidden-files \"*.pem\" \\\n  --commands \"npm test\"",
+            outcome: "Verifiable milestone proof",
+            cta: "Generate handoff policy →",
+            href: "/policy.html?preset=agency&stack=node"
+          },
+          {
+            cat: "infra",
+            tag: "INFRASTRUCTURE & DB",
+            title: "Terraform & migration gates",
+            desc: "Keep agents out of Terraform, Kubernetes manifests, and SQL migrations while still letting them propose changes elsewhere. Any edit to a forbidden path rejects the run.",
+            rule: "forbidden_files:\n  - \"infra/**\"\n  - \"migrations/**\"\n  - \"*.tf\"\n  - \"*.sql\"",
+            outcome: "Infra paths locked from silent edits",
+            cta: "Lock down infra paths →",
+            href: "/policy.html?preset=infra"
+          },
+          {
+            cat: "forensics",
+            tag: "INCIDENT RESPONSE",
+            title: "Post-incident forensics",
+            desc: "Trace which policy verdict, diff hash, and checks version approved an agent session. Optionally add an RFC3161 timestamp and a Rekor log entry so signing time and existence are externally witnessed.",
+            rule: "selo run \"...\" --tsa <url> --rekor <url>\n# receipt binds:\n# diff_hash, policy_hash, receipt_hash,\n# selo_version, checks_version, key_source",
+            outcome: "Receipt-grounded root-cause trace",
+            cta: "Inspect a signed receipt →",
+            href: "/verify.html"
+          }
+        ];
+
+        var selected = "all";
+        var grid = document.getElementById("uc-grid");
+        var tabs = document.querySelectorAll("#uc-tabs button");
+
+        function render() {
+          var list = selected === "all" ? cases : cases.filter(function (c) { return c.cat === selected; });
+          grid.innerHTML = "";
+          list.forEach(function (c) {
+            var card = document.createElement("article");
+            card.className = "uc-card";
+
+            var top = document.createElement("div");
+            top.style.display = "flex";
+            top.style.flexDirection = "column";
+            top.style.gap = "10px";
+            var tag = document.createElement("span"); tag.className = "uc-tag"; tag.textContent = c.tag;
+            var h3 = document.createElement("h3"); h3.textContent = c.title;
+            var p = document.createElement("p"); p.textContent = c.desc;
+            var pre = document.createElement("pre"); pre.textContent = c.rule;
+            top.appendChild(tag); top.appendChild(h3); top.appendChild(p); top.appendChild(pre);
+
+            var bottom = document.createElement("div");
+            bottom.style.display = "flex";
+            bottom.style.flexDirection = "column";
+            bottom.style.gap = "10px";
+            var out = document.createElement("span"); out.className = "uc-outcome"; out.textContent = "✓ " + c.outcome;
+            var a = document.createElement("a"); a.className = "btn"; a.href = c.href; a.textContent = c.cta;
+            bottom.appendChild(out); bottom.appendChild(a);
+
+            card.appendChild(top); card.appendChild(bottom);
+            grid.appendChild(card);
+          });
+        }
+
+        Array.prototype.forEach.call(tabs, function (t) {
+          t.addEventListener("click", function () {
+            selected = t.getAttribute("data-cat");
+            Array.prototype.forEach.call(tabs, function (b) {
+              b.setAttribute("aria-selected", b === t ? "true" : "false");
+            });
+            render();
+          });
+        });
+
+        render();
+      })();
+    </script>
+  </body>
+</html>
