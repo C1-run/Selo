@@ -129,11 +129,11 @@ then rerun. Installation may bootstrap cosign and prompt for sudo.
 - **Local key trust domain.** Under the default `~/.selo/signing-key`, an agent running as the same OS user could read the key; receipts are *operator-signed, tamper-evident* unless delegated to an external signer (`SELO_SIGNER=command` + `selo verify --require-keysource=command --pubkey <fp>`). See [SECURITY.md](SECURITY.md#threat-model-what-a-receipt-does-and-does-not-prove).
 
 <details>
-<summary><strong>Full v0.7 capability &amp; threat-model reference (ADRs, TSA, Rekor, in-toto/DSSE)</strong></summary>
+<summary><strong>Full v0.8 capability &amp; threat-model reference (ADRs, TSA, Rekor, in-toto/DSSE)</strong></summary>
 
-### What works in v0.7
+### What works in v0.8
 
-| Capability | Status in v0.7 |
+| Capability | Status in v0.8 |
 |---|---|
 | Post-run safety audit (forbidden file edits, forbidden claims, secret scan, patch/round limits, test integrity) | Enforced on the diff and worktree after the agent runs. Violations reject the task (exit 1) and produce a signed receipt. Since v0.7.0 the **required-commands gate is on by default**: a configured command (`--commands`) that exits non-zero overrides the verdict to `FAILED_REQUIRED_COMMANDS`; `--no-require-commands-pass` restores recording-only. |
 | `opencode.permission_allowlist` | Enforced as a post-run scope check: with a non-empty allowlist, any changed file that does not match it (repo-relative glob patterns; directory prefixes like `src/` or `src/**`) rejects the task. It does not sandbox the agent process itself. |
@@ -185,7 +185,7 @@ Honest counterpoints — read these before adopting:
 - **No accuracy numbers.** There is no annotated dataset, so no claim is made about how often the
   checks are right.
 - **Linux and macOS binaries.** Windows has no release artifacts yet (build from source works).
-- **Young project.** v0.7, one maintainer, breaking config changes possible before 1.0 — tracked in
+- **Young project.** v0.8, one maintainer, breaking config changes possible before 1.0 — tracked in
   the [changelog](CHANGELOG.md).
 - **The receipts are run-signed, not receiver-signed.** The receipt-protocol literature
   ([arXiv 2606.04193](https://arxiv.org/abs/2606.04193)) draws the line we are on the wrong side of
@@ -442,11 +442,11 @@ selo/
 
 ## Roadmap
 
-Selo is v0.7 — one maintainer, moving deliberately. The near-term focus is the
+Selo is v0.8 — one maintainer, moving deliberately. The near-term focus is the
 engine: tighter checks, and the pieces needed for anyone to verify a receipt
 independently. No accuracy claims until there is a dataset. See
 [CHANGELOG.md](CHANGELOG.md) for what shipped, and
-[What works](#what-works-in-v07) for the current capability list.
+[What works](#what-works-in-v08) for the current capability list.
 
 ## Development
 
