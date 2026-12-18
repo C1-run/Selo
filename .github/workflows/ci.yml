@@ -98,3 +98,32 @@ jobs:
 
       - name: Installer verification tests
         run: bash scripts/test-install.sh
+
+  # The landing site and its verifier/policy tooling live outside the Go tree
+  # (tools/selo-site: Zig static server + Ed25519 WASM kernel, plain JS pages).
+  # Without this job nothing in CI ran `zig build test` or the browser smoke
+  # suites, so a broken kernel, CSP or asset shipped unnoticed.
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Playwright + Chromium
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw"
+          cd "$RUNNER_TEMP/pw"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright@1.65.1
+          npx playwright install --with-deps chromium
+          echo "PLAYWRIGHT_PATH=$RUNNER_TEMP/pw/node_modules/playwright" >> "$GITHUB_ENV"
+
+      - name: Landing site tests (Zig unit + browser smoke)
+        run: PORT=8931 tools/selo-site/test/run.sh

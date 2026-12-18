@@ -21,6 +21,9 @@ for an early project — breaking config or receipt-schema changes bump the mino
   with CSP, clean URLs, custom 404, `--mount` for local previews) and the WASM
   kernel, with RFC 8032 / NIST SHA-256 vector tests and Playwright smoke suites
   (`tools/selo-site/test/run.sh`).
+- **CI coverage for the landing site.** A `site` job in `ci.yml` runs the Zig
+  unit tests and the Playwright smoke suites on every push and pull request, so
+  the WASM kernel, CSP headers and page interactions are checked before deploy.
 
 ### Fixed
 
