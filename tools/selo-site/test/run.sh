@@ -27,6 +27,9 @@ echo "== zig build test"
 
 echo "== zig build --release=safe"
 (cd "$tool" && zig build --release=safe)
+# The copied kernel inherits the build artifact's executable bit; keep the
+# served asset a plain data file.
+chmod 644 "$root/landing/verify.wasm" 2>/dev/null || true
 
 mount_args=""
 if [ -d "$root/.internal-docs/audit-site" ]; then

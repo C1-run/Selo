@@ -18,7 +18,9 @@
     <meta name="twitter:title" content="Receipt verifier — Selo" />
     <meta name="twitter:description" content="Verify a signed Selo receipt in your browser: Ed25519 signature, receipt hash, policy verdict, and pinned signer fingerprint." />
     <meta name="twitter:image" content="https://selo.c1.run/social-preview.png" />
-    <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="%230A0F13"/><text x="16" y="22" font-family="monospace" font-size="16" font-weight="bold" fill="%2389CEFF" text-anchor="middle">S</text></svg>' />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#0a0f13" />
     <link rel="stylesheet" href="/site.css" />
     <script src="/site.js" defer></script>
   </head>
@@ -39,8 +41,9 @@
         </div>
         <nav class="nav-links" aria-label="Primary">
           <a href="/">Home</a>
-          <a href="/solutions.html">Solutions</a>
+          <a href="/verify.html" aria-current="page">Verifier</a>
           <a href="/policy.html">Policy generator</a>
+          <a href="/solutions.html">Solutions</a>
           <a href="/#quickstart">Quick start</a>
         </nav>
         <div class="nav-actions">
@@ -77,7 +80,7 @@
 
             <div>
               <label class="field-label" for="pin-key">Pinned Ed25519 public key (optional)</label>
-              <input class="input" id="pin-key" type="text" spellcheck="false" autocomplete="off" value="19544fa90c82344c9e2b53346d54f58bb928970581831ea4cbdf04f2f55ff145" />
+              <input class="input" id="pin-key" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" value="19544fa90c82344c9e2b53346d54f58bb928970581831ea4cbdf04f2f55ff145" />
               <p style="margin-top:6px; font-size:12px; line-height:17px; color:var(--fg-faint);">
                 A 64-char hex fingerprint, a base64 Ed25519 public key, or blank to check integrity only
                 (provenance will read <code>UNPINNED</code>). Each sample button pins its own demo key:
@@ -93,12 +96,13 @@
                   <input id="file-input" type="file" accept=".json,application/json" class="sr-only" />
                 </label>
               </div>
-              <textarea class="input" id="receipt-json" spellcheck="false" placeholder='{ "receipt_id": "…", "verdict": "…", "signature": "…", "public_key": "…" }'></textarea>
+              <textarea class="input" id="receipt-json" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder='{ "receipt_id": "…", "verdict": "…", "signature": "…", "public_key": "…" }'></textarea>
             </div>
 
             <div class="toolbar">
-              <button class="btn primary" type="button" id="verify-btn">Verify receipt signature</button>
+              <button class="btn primary" type="button" id="verify-btn" aria-keyshortcuts="Meta+Enter Control+Enter">Verify receipt signature</button>
               <span id="verify-status" class="form-msg" role="status" aria-live="polite"></span>
+              <span class="kbd-hint"><kbd>⌘</kbd>/<kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
             </div>
 
             <p class="verify-caveat">
@@ -147,10 +151,15 @@
           <span>C1-RUN // SELO · APACHE-2.0</span>
           <div class="links">
             <a href="/">Landing</a>
+            <a href="/verify.html">Verifier</a>
             <a href="/policy.html">Policy generator</a>
             <a href="/solutions.html">Solutions</a>
-            <a href="https://github.com/C1-run/selo" rel="noopener">GitHub</a>
+            <a href="/vault.html">Vault preview</a>
+            <a href="/directory.html">Directory preview</a>
+            <a href="https://github.com/C1-run/selo" rel="noopener">Star on GitHub</a>
             <a href="https://c1.run/privacy" rel="noopener">Privacy</a>
+            <a href="https://c1.run" rel="noopener">C1.RUN</a>
+            <a href="mailto:team@c1.run">TEAM@C1.RUN</a>
           </div>
         </div>
       </div>
@@ -364,6 +373,14 @@
           $("result-body").hidden = true;
           $("result-empty").hidden = false;
           setStatus("", "");
+        });
+
+        /* ⌘/Ctrl + Enter verifies from anywhere on the page. */
+        document.addEventListener("keydown", function (e) {
+          if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+            e.preventDefault();
+            if (!verifyBtn.disabled) runVerify();
+          }
         });
 
         $("file-input").addEventListener("change", function (e) {

@@ -24,7 +24,9 @@
     <meta name="twitter:title" content="Selo — Don't trust “done.” Verify the evidence." />
     <meta name="twitter:description" content="Audit what an AI coding agent actually changed, sign the verdict, and let anyone verify the receipt." />
     <meta name="twitter:image" content="https://selo.c1.run/social-preview.png" />
-    <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="%230A0F13"/><text x="16" y="22" font-family="monospace" font-size="16" font-weight="bold" fill="%2389CEFF" text-anchor="middle">S</text></svg>' />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#0a0f13" />
     <link rel="stylesheet" href="/site.css" />
     <script src="/site.js" defer></script>
   </head>
@@ -709,6 +711,11 @@
           var msg = form.querySelector(".form-msg");
           var fallback = form.querySelector(".form-fallback");
           var btn = form.querySelector("button[type=submit]");
+          input.addEventListener("input", function () {
+            if (input.getAttribute("aria-invalid") === "true" && validEmail(input.value.trim())) {
+              input.removeAttribute("aria-invalid");
+            }
+          });
           form.addEventListener("submit", function (e) {
             e.preventDefault();
             var email = (input.value || "").trim().toLowerCase();
@@ -718,9 +725,11 @@
             if (!validEmail(email)) {
               msg.className = "form-msg err";
               msg.textContent = "Enter a valid email address.";
+              input.setAttribute("aria-invalid", "true");
               input.focus();
               return;
             }
+            input.removeAttribute("aria-invalid");
             btn.disabled = true;
             var orig = btn.textContent;
             btn.textContent = "Sending…";

@@ -23,3 +23,9 @@
 
 /verify-core.js
   Cache-Control: public, max-age=600
+
+/favicon.svg
+  Cache-Control: public, max-age=86400
+
+/apple-touch-icon.png
+  Cache-Control: public, max-age=86400

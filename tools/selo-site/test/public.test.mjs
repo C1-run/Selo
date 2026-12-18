@@ -48,9 +48,54 @@ await t.step("security headers + wasm + hidden files", async () => {
   const passJson = JSON.parse(pass.text);
   t.check("PASS fixture served", pass.status === 200 && passJson.verdict === "SUCCESS_WITH_RECEIPT", passJson.verdict);
 
+  const icon = await httpGet("/favicon.svg");
+  t.check("GET /favicon.svg → 200 image/svg+xml", icon.status === 200 && (icon.headers.get("content-type") || "").startsWith("image/svg+xml"), icon.headers.get("content-type") || "");
+  const touch = await httpGet("/apple-touch-icon.png");
+  t.check("GET /apple-touch-icon.png → 200 image/png", touch.status === 200 && touch.headers.get("content-type") === "image/png", touch.headers.get("content-type") || "");
+
   const og = await httpGet("/social-preview.png");
   t.check("OG image 200 image/png", og.status === 200 && og.headers.get("content-type") === "image/png", og.headers.get("content-type") || "");
   t.check("OG image is 1280×640 PNG", og.bytes[0] === 0x89 && og.bytes[1] === 0x50 && og.bytes[16] === 0x00 && og.bytes[17] === 0x00 && og.bytes[18] === 0x05 && og.bytes[19] === 0x00 && og.bytes[20] === 0x00 && og.bytes[21] === 0x00 && og.bytes[22] === 0x02 && og.bytes[23] === 0x80, [...og.bytes.slice(16, 24)].join(","));
+});
+
+/* ------------------------------------------------------------------ */
+t.section("consistency — icons, theme-color, unified nav + footer");
+
+await t.step("head icons and meta on every page", async () => {
+  const pages = ["/", "/verify.html", "/policy.html", "/solutions.html", "/vault.html", "/directory.html"];
+  for (const path of pages) {
+    const { context, page } = await openPage(browser);
+    await page.goto(BASE_URL + path, { waitUntil: "networkidle" });
+    const iconHref = await page.locator('link[rel="icon"]').first().getAttribute("href").catch(() => "");
+    const touchHref = await page.locator('link[rel="apple-touch-icon"]').first().getAttribute("href").catch(() => "");
+    const theme = await page.locator('meta[name="theme-color"]').first().getAttribute("content").catch(() => "");
+    t.check(path + " links /favicon.svg", iconHref === "/favicon.svg", iconHref || "(none)");
+    t.check(path + " links /apple-touch-icon.png", touchHref === "/apple-touch-icon.png", touchHref || "(none)");
+    t.check(path + " sets theme-color", theme === "#0a0f13", theme || "(none)");
+    await context.close();
+  }
+});
+
+await t.step("subpages share one nav with aria-current and one footer link set", async () => {
+  const navOrder = ["/", "/verify.html", "/policy.html", "/solutions.html", "/#quickstart"];
+  const expectedFooter = ["/", "/verify.html", "/policy.html", "/solutions.html", "/vault.html", "/directory.html"];
+  const pages = ["/verify.html", "/policy.html", "/solutions.html", "/vault.html", "/directory.html", "/no-such-page"];
+  for (const path of pages) {
+    const { context, page } = await openPage(browser, { allowConsole: [/Failed to load resource/] });
+    await page.goto(BASE_URL + path, { waitUntil: "networkidle" });
+    const nav = await page.evaluate(() => {
+      const links = Array.from(document.querySelectorAll("nav.nav-links a"));
+      return links.map((a) => ({ href: a.getAttribute("href"), current: a.getAttribute("aria-current"), text: a.textContent.trim() }));
+    });
+    t.check(path + " nav links unified", JSON.stringify(nav.map((n) => n.href)) === JSON.stringify(navOrder), nav.map((n) => n.href).join(","));
+    const cur = nav.filter((n) => n.current === "page").map((n) => n.href);
+    const inNav = ["/verify.html", "/policy.html", "/solutions.html"];
+    const want = inNav.includes(path) ? [path] : [];
+    t.check(path + " aria-current matches the page", JSON.stringify(cur) === JSON.stringify(want), JSON.stringify(cur));
+    const footer = await page.evaluate(() => Array.from(document.querySelectorAll("footer.site-footer .links a")).map((a) => a.getAttribute("href")));
+    t.check(path + " footer has the full link set", expectedFooter.every((h) => footer.includes(h)) && footer.some((h) => /privacy/.test(h)), footer.join(","));
+    await context.close();
+  }
 });
 
 /* ------------------------------------------------------------------ */
@@ -98,6 +143,13 @@ await t.step("failed fixture + PASS tab", async () => {
   t.check("ArrowLeft selects FAILED tab", (await page.locator("#tab-failed").getAttribute("aria-selected")) === "true");
   t.check("focus follows selection", await page.evaluate(() => document.activeElement && document.activeElement.id === "tab-failed"));
 
+  // Lead form marks invalid input and clears the mark once the email is valid
+  await page.fill("#hero-email", "not-an-email");
+  await page.locator('#hero-email').press("Enter");
+  t.check("invalid email sets aria-invalid", (await page.locator("#hero-email").getAttribute("aria-invalid")) === "true");
+  await page.fill("#hero-email", "reviewer@example.com");
+  t.check("valid email clears aria-invalid", (await page.locator("#hero-email").getAttribute("aria-invalid")) === null);
+
   t.check("no console/page errors on landing", errors.length === 0, errors.join(" | "));
   t.check("no CSP violations on landing", (await cspViolations(page)).length === 0, (await cspViolations(page)).join(" | "));
   await context.close();
@@ -112,14 +164,50 @@ await t.step("toggle, escape, no overflow", async () => {
   const toggle = page.locator(".nav-toggle");
   t.check("nav toggle visible at 390px", await toggle.isVisible());
   t.check("nav links hidden by default", !(await page.locator("#primary-nav").isVisible()));
+  // Brand must never be clipped or overlapped by the toggle at 390px.
+  const brandBox = await page.evaluate(() => {
+    const brand = document.querySelector(".brand");
+    const togg = document.querySelector(".nav-toggle");
+    const b = brand.getBoundingClientRect();
+    const g = togg.getBoundingClientRect();
+    return { clipped: brand.scrollWidth > brand.clientWidth + 1, overlap: b.right > g.left + 0.5, brandRight: b.right, toggleLeft: g.left };
+  });
+  t.check("brand is not clipped at 390px", !brandBox.clipped, JSON.stringify(brandBox));
+  t.check("toggle does not overlap the brand", !brandBox.overlap, JSON.stringify(brandBox));
+  t.check("only the primary CTA stays in the mobile header", (await page.locator(".nav-actions .btn:visible").count()) === 1);
+  t.check("toggle meets a 40px tap target", (await toggle.boundingBox()).width >= 40 && (await toggle.boundingBox()).height >= 40);
+
   await toggle.click();
   t.check("toggle opens nav", await page.locator(".site-header.nav-open").count() === 1 && (await toggle.getAttribute("aria-expanded")) === "true");
   t.check("nav links visible when open", await page.locator("#primary-nav").isVisible());
+  await page.waitForTimeout(220);
+  const barsBg = await page.evaluate(() => getComputedStyle(document.querySelector(".nav-toggle-bars")).backgroundColor);
+  t.check("toggle bars turn into an X when open", /rgba\(0, 0, 0, 0\)|transparent/.test(barsBg), barsBg);
+  await page.mouse.click(200, 700);
+  t.check("outside click closes nav", await page.locator(".site-header.nav-open").count() === 0 && (await toggle.getAttribute("aria-expanded")) === "false");
+  await toggle.click();
   await page.keyboard.press("Escape");
   t.check("Escape closes nav", await page.locator(".site-header.nav-open").count() === 0 && (await toggle.getAttribute("aria-expanded")) === "false");
   t.check("no horizontal overflow at 390px", await noOverflow(page));
+
+  // Sticky header gains elevation once scrolled
+  await page.evaluate(() => window.scrollTo(0, 400));
+  await page.waitForTimeout(350);
+  t.check("header marks itself scrolled", (await page.locator(".site-header.is-scrolled").count()) === 1);
   t.check("no console/page errors at 390px", errors.length === 0, errors.join(" | "));
   await context.close();
+
+  // 320px is the narrowest supported phone width
+  const narrow = await openPage(browser, { viewport: { width: 320, height: 720 } });
+  await narrow.page.goto(BASE_URL + "/", { waitUntil: "networkidle" });
+  t.check("no horizontal overflow at 320px", await noOverflow(narrow.page));
+  const narrowBrand = await narrow.page.evaluate(() => {
+    const brand = document.querySelector(".brand");
+    const togg = document.querySelector(".nav-toggle");
+    return { clipped: brand.scrollWidth > brand.clientWidth + 1, overlap: brand.getBoundingClientRect().right > togg.getBoundingClientRect().left + 0.5 };
+  });
+  t.check("brand intact at 320px", !narrowBrand.clipped && !narrowBrand.overlap, JSON.stringify(narrowBrand));
+  await narrow.context.close();
 });
 
 /* ------------------------------------------------------------------ */
@@ -188,6 +276,25 @@ await t.step("samples", async () => {
 
   t.check("no console/page errors on verify", errors.length === 0, errors.join(" | "));
   t.check("no CSP violations on verify", (await cspViolations(page)).length === 0, (await cspViolations(page)).join(" | "));
+  await context.close();
+});
+
+await t.step("keyboard shortcut + wrapped JSON textarea", async () => {
+  const fixture = JSON.parse((await httpGet("/playground-receipt-pass.json")).text);
+  const { context, page, errors } = await openPage(browser);
+  await page.goto(BASE_URL + "/verify.html", { waitUntil: "networkidle" });
+  const wrap = await page.evaluate(() => getComputedStyle(document.getElementById("receipt-json")).whiteSpace);
+  t.check("receipt textarea wraps long lines", wrap === "pre-wrap", wrap);
+  t.check("shortcut hint visible", await page.locator(".kbd-hint").isVisible());
+  t.check("verify button exposes aria-keyshortcuts", /Meta\+Enter/.test((await page.locator("#verify-btn").getAttribute("aria-keyshortcuts")) || ""));
+  await page.fill("#receipt-json", JSON.stringify(fixture, null, 2));
+  await page.fill("#pin-key", await page.evaluate(() => window.SeloVerify.PASS_PINNED_FP));
+  await page.focus("#receipt-json");
+  await page.keyboard.press("Control+Enter");
+  await page.waitForFunction(() => /SUCCESS_WITH_RECEIPT/.test((document.getElementById("result-badges") || {}).textContent || ""), null, { timeout: 15000 });
+  const summary = await page.locator("#result-summary").innerText();
+  t.check("Ctrl+Enter verifies the pasted receipt", /VALID —/.test(summary) && /10ff42fc/.test(summary), summary);
+  t.check("no console/page errors with shortcut", errors.length === 0, errors.join(" | "));
   await context.close();
 });
 
@@ -305,6 +412,8 @@ await t.step("state round-trip + zip export", async () => {
   t.check("zip passes CRC test", /No errors detected/.test(testOut), testOut.trim());
   rmSync(dir, { recursive: true, force: true });
 
+  await page.setViewportSize({ width: 390, height: 844 });
+  t.check("policy no horizontal overflow at 390px", await noOverflow(page));
   t.check("no console/page errors on policy", errors.length === 0, errors.join(" | "));
   t.check("no CSP violations on policy", (await cspViolations(page)).length === 0, (await cspViolations(page)).join(" | "));
   await context.close();
@@ -322,6 +431,8 @@ await t.step("solutions tablist keyboard", async () => {
   t.check("focus follows on solutions", await page.evaluate(() => document.activeElement && document.activeElement.getAttribute("data-cat") === "compliance"));
   await page.keyboard.press("Home");
   t.check("Home returns to All", (await page.locator('#uc-tabs [role="tab"][data-cat="all"]').getAttribute("aria-selected")) === "true");
+  await page.setViewportSize({ width: 320, height: 720 });
+  t.check("solutions no horizontal overflow at 320px", await noOverflow(page));
   t.check("no console/page errors on solutions", errors.length === 0, errors.join(" | "));
   t.check("no CSP violations on solutions", (await cspViolations(page)).length === 0, (await cspViolations(page)).join(" | "));
   await context.close();

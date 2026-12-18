@@ -1,7 +1,9 @@
 /* Selo shared UI helpers (progressive enhancement, no dependencies):
  *   1. mobile nav toggle — injects a menu button into .site-header on ≤960px
+ *      (closes on link click, Escape, outside click, or resize past 960px)
  *   2. roving keyboard navigation for [role="tablist"] / [role="tab"] groups
  *      (Arrow keys, Home, End) — skips lists that already handled the key.
+ *   3. sticky header elevation — toggles .is-scrolled once the page scrolls.
  */
 (function () {
   "use strict";
@@ -47,6 +49,11 @@
         btn.focus();
       }
     });
+    document.addEventListener("click", function (e) {
+      if (!header.classList.contains("nav-open")) return;
+      if (e.target && header.contains(e.target)) return;
+      setOpen(false);
+    });
     window.addEventListener("resize", function () {
       if (window.innerWidth > 960) setOpen(false);
     });
@@ -75,9 +82,27 @@
     });
   }
 
+  /* ---------- Sticky header elevation ---------- */
+  function initHeaderScroll() {
+    var header = document.querySelector(".site-header");
+    if (!header) return;
+    var ticking = false;
+    function update() {
+      ticking = false;
+      header.classList.toggle("is-scrolled", window.scrollY > 8);
+    }
+    window.addEventListener("scroll", function () {
+      if (ticking) return;
+      ticking = true;
+      (window.requestAnimationFrame || setTimeout)(update, 16);
+    }, { passive: true });
+    update();
+  }
+
   function boot() {
     initMobileNav();
     initTablists();
+    initHeaderScroll();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
