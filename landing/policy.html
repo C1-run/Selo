@@ -1,0 +1,689 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Starter policy generator — Selo</title>
+    <meta name="description" content="Generate a starter config/selo.yaml, a task template, and a GitHub Actions workflow for your repository. Everything is generated in your browser." />
+    <link rel="canonical" href="https://selo.c1.run/policy.html" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://selo.c1.run/policy.html" />
+    <meta property="og:title" content="Starter policy generator — Selo" />
+    <meta property="og:description" content="Generate a starter config/selo.yaml, a task template, and a GitHub Actions workflow for your repository. Everything is generated in your browser." />
+    <meta property="og:image" content="https://selo.c1.run/social-preview.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta property="og:image:alt" content="Selo — signed safety receipts for AI coding agents: audit the diff, sign the verdict, verify the receipt." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Starter policy generator — Selo" />
+    <meta name="twitter:description" content="Generate a starter config/selo.yaml, a task template, and a GitHub Actions workflow for your repository. Everything is generated in your browser." />
+    <meta name="twitter:image" content="https://selo.c1.run/social-preview.png" />
+    <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="%230A0F13"/><text x="16" y="22" font-family="monospace" font-size="16" font-weight="bold" fill="%2389CEFF" text-anchor="middle">S</text></svg>' />
+    <link rel="stylesheet" href="/site.css" />
+    <script src="/site.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="wrap">
+        <div class="brand-group">
+          <a class="brand" href="/" aria-label="Selo home">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2.5 4.5 5.5v6c0 4.6 3.2 8.6 7.5 10 4.3-1.4 7.5-5.4 7.5-10v-6L12 2.5Z"/>
+              <path d="m8.8 12 2.2 2.2 4.2-4.4"/>
+            </svg>
+            <span>SELO</span>
+          </a>
+          <span class="ver-pill">STARTER POLICY GENERATOR</span>
+        </div>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="/">Home</a>
+          <a href="/verify.html">Verifier</a>
+          <a href="/solutions.html">Solutions</a>
+          <a href="/#quickstart">Quick start</a>
+        </nav>
+        <div class="nav-actions">
+          <a class="btn" href="/">← Back to landing</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="page-hero">
+        <div class="wrap">
+          <div class="notice ok" id="pilot-banner" hidden style="margin-bottom:16px;">
+            <span><b>Pilot request noted.</b> We'll reply by email with the written terms. While you wait, generate a starter policy and workflow for your repository below.</span>
+          </div>
+          <h1>Configure your repo in 30 seconds</h1>
+          <p>
+            Pick your stack, agent, and guardrails to generate a starter <code>config/selo.yaml</code>,
+            a task template, and a GitHub Actions workflow. Everything is generated locally in your browser —
+            nothing is uploaded. Keys follow Selo v0.7; review before committing.
+          </p>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="wrap">
+          <div class="two-col">
+            <!-- Controls -->
+            <div class="panel">
+              <span class="kicker">1 · Configure your repo</span>
+
+              <div id="preset-note" class="notice" hidden></div>
+
+              <div>
+                <span class="field-label">Primary stack</span>
+                <div class="chip-row" role="group" aria-label="Primary stack" id="stack-row">
+                  <button class="chip-btn" type="button" data-stack="go" aria-pressed="true">Go</button>
+                  <button class="chip-btn" type="button" data-stack="node" aria-pressed="false">Node / TS</button>
+                  <button class="chip-btn" type="button" data-stack="python" aria-pressed="false">Python</button>
+                  <button class="chip-btn" type="button" data-stack="rust" aria-pressed="false">Rust</button>
+                </div>
+              </div>
+
+              <div>
+                <span class="field-label">Coding agent</span>
+                <div class="chip-row" role="group" aria-label="Coding agent" id="agent-row">
+                  <button class="chip-btn" type="button" data-agent="opencode" aria-pressed="true">OpenCode (opencode)</button>
+                  <button class="chip-btn" type="button" data-agent="real" aria-pressed="false">Custom command (real)</button>
+                  <button class="chip-btn" type="button" data-agent="mock" aria-pressed="false">Mock (no code changes)</button>
+                </div>
+              </div>
+
+              <div>
+                <span class="field-label">Safety guardrails</span>
+                <div class="checkbox-grid">
+                  <label class="check">
+                    <input type="checkbox" id="g-forbid" checked />
+                    <span>Block edits to <code>.env</code> and key files
+                      <small>Adds <code>forbidden_files</code> to the task template and <code>--forbidden-files</code> to the CI command.</small>
+                    </span>
+                  </label>
+                  <label class="check">
+                    <input type="checkbox" id="g-claims" checked />
+                    <span>Reject unsupported claims in the diff
+                      <small>Adds <code>forbidden_claims</code> (e.g. <code>SECURE_BY_DESIGN</code>, <code>BATTLE_TESTED</code>) to <code>config/selo.yaml</code>.</small>
+                    </span>
+                  </label>
+                  <label class="check">
+                    <input type="checkbox" id="g-gate" checked />
+                    <span>Require configured commands to pass
+                      <small>Sets <code>require_commands_pass: true</code> — a non-zero command exit overrides the verdict to <code>FAILED_REQUIRED_COMMANDS</code>.</small>
+                    </span>
+                  </label>
+                  <label class="check">
+                    <input type="checkbox" id="g-allowlist" checked />
+                    <span>Restrict edits to the repo allowlist
+                      <small>Adds <code>opencode.permission_allowlist</code> — a post-run scope check, not a sandbox. Edit the globs to match your layout.</small>
+                    </span>
+                  </label>
+                  <label class="check">
+                    <input type="checkbox" id="g-tests" checked />
+                    <span>Keep tests intact
+                      <small>Sets <code>allow_test_modifications: false</code> in the task template; skipped or weakened tests fail the test-integrity check.</small>
+                    </span>
+                  </label>
+                </div>
+              </div>
+
+              <p class="verify-caveat">
+                The secret scan runs on every audit and has no config toggle. Selo audits after the agent finishes
+                inside a Git worktree — it is not a sandbox, SAST scanner, or proof of code correctness.
+              </p>
+            </div>
+
+            <!-- Generated output -->
+            <div class="panel">
+              <div class="toolbar">
+                <span class="kicker">2 · Generated files</span>
+                <div class="chip-row">
+                  <button class="btn" type="button" id="copy-out" style="min-height:32px; padding:5px 12px; font-size:12.5px;">Copy</button>
+                  <button class="btn" type="button" id="download-out" style="min-height:32px; padding:5px 12px; font-size:12.5px;">Download</button>
+                  <button class="btn" type="button" id="download-zip" style="min-height:32px; padding:5px 12px; font-size:12.5px;">Download all (.zip)</button>
+                </div>
+              </div>
+
+              <div class="code-tabs" role="tablist" aria-label="Generated files">
+                <button class="code-tab" role="tab" id="tab-config" aria-selected="true" aria-controls="out-pre" data-file="config">config/selo.yaml</button>
+                <button class="code-tab" role="tab" id="tab-task" aria-selected="false" aria-controls="out-pre" data-file="task">tasks/example.md</button>
+                <button class="code-tab" role="tab" id="tab-ci" aria-selected="false" aria-controls="out-pre" data-file="ci">.github/workflows/selo.yml</button>
+              </div>
+
+              <pre class="code-block" id="out-pre" tabindex="0"></pre>
+
+              <p class="verify-caveat" id="file-note"></p>
+            </div>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="panel" style="margin-top:24px;">
+            <span class="kicker">3 · Run your first signed audit</span>
+            <div class="qs-list" style="border:0; background:transparent;">
+              <div class="qs-row">
+                <div class="qs-step"><b>01 · Keys</b><span>One-time: writes <code>~/.selo/signing-key</code> (mode 0600) so receipts are attributable across runs.</span></div>
+                <div class="qs-command"><code id="cmd-keys">selo keys generate</code><button class="qs-copy" type="button" data-copy="cmd-keys">COPY</button></div>
+              </div>
+              <div class="qs-row">
+                <div class="qs-step"><b>02 · Init</b><span>Creates the workspace and <code>config/selo.yaml</code> in your repository.</span></div>
+                <div class="qs-command"><code id="cmd-init">selo init</code><button class="qs-copy" type="button" data-copy="cmd-init">COPY</button></div>
+              </div>
+              <div class="qs-row">
+                <div class="qs-step"><b>03 · Configure</b><span>Replace <code>config/selo.yaml</code> with the generated file and add <code>tasks/example.md</code>.</span></div>
+                <div class="qs-command"><code id="cmd-config">git add config/selo.yaml tasks/example.md</code><button class="qs-copy" type="button" data-copy="cmd-config">COPY</button></div>
+              </div>
+              <div class="qs-row">
+                <div class="qs-step"><b>04 · Run</b><span>Your agent works inside a throwaway Git worktree.</span></div>
+                <div class="qs-command"><code id="cmd-run">selo run "fix the login redirect" --repo . --commands "go test ./..." --forbidden-files .env</code><button class="qs-copy" type="button" data-copy="cmd-run">COPY</button></div>
+              </div>
+              <div class="qs-row">
+                <div class="qs-step"><b>05 · Review</b><span>List receipts, then render the card with the ID printed by <code>selo run</code>.</span></div>
+                <div class="qs-command"><code id="cmd-review">selo receipt list</code><button class="qs-copy" type="button" data-copy="cmd-review">COPY</button></div>
+              </div>
+              <div class="qs-row">
+                <div class="qs-step"><b>06 · Verify</b><span>Anyone can re-check the receipt offline with the pinned public key.</span></div>
+                <div class="qs-command"><code id="cmd-verify">selo verify runs/run-RUN_ID/receipt.json --pubkey "$(selo keys pub)"</code><button class="qs-copy" type="button" data-copy="cmd-verify">COPY</button></div>
+              </div>
+            </div>
+            <p class="fineprint">
+              A rejected run exits 1 and still writes a receipt. Need a signed sample to inspect first?
+              <a href="/verify.html">Open the in-browser verifier →</a>
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <div class="footer-row">
+          <span>C1-RUN // SELO · APACHE-2.0</span>
+          <div class="links">
+            <a href="/">Landing</a>
+            <a href="/verify.html">Verifier</a>
+            <a href="/solutions.html">Solutions</a>
+            <a href="https://github.com/C1-run/selo" rel="noopener">GitHub</a>
+            <a href="https://c1.run/privacy" rel="noopener">Privacy</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        "use strict";
+        var $ = function (id) { return document.getElementById(id); };
+
+        var STACKS = {
+          go: {
+            label: "Go",
+            testCmd: "go test ./...",
+            allow: ["**/*.go"],
+            taskGoal: "Fix the login redirect bug",
+            langNote: "Go"
+          },
+          node: {
+            label: "Node / TypeScript",
+            testCmd: "npm test",
+            allow: ["src/**", "tests/**"],
+            taskGoal: "Fix the login redirect bug",
+            langNote: "Node / TypeScript"
+          },
+          python: {
+            label: "Python",
+            testCmd: "pytest -q",
+            allow: ["src/**", "tests/**"],
+            taskGoal: "Fix the login redirect bug",
+            langNote: "Python"
+          },
+          rust: {
+            label: "Rust",
+            testCmd: "cargo test",
+            allow: ["src/**"],
+            taskGoal: "Fix the login redirect bug",
+            langNote: "Rust"
+          }
+        };
+
+        var PRESETS = {
+          compliance: {
+            label: "Compliance starter",
+            note: "Protects auth and billing paths in the task template and workflow flags. Pair receipts with your change records.",
+            extraForbidden: ["auth/**", "billing/**"]
+          },
+          oss: {
+            label: "Open-source PR starter",
+            note: "Scope the agent to the allowlist and require tests to pass so external AI-assisted PRs carry verifiable evidence.",
+            extraForbidden: []
+          },
+          agency: {
+            label: "Agency handoff starter",
+            note: "Blocks .env and key material, rejects overclaims, and keeps the receipt with each milestone for the client to verify.",
+            extraForbidden: ["secrets/**"]
+          },
+          infra: {
+            label: "Infra & database starter",
+            note: "Adds Terraform, Kubernetes, and SQL migration paths to forbidden_files so the agent proposes changes without silently editing them.",
+            extraForbidden: ["infra/**", "migrations/**", "*.tf", "*.sql"]
+          },
+          forensics: {
+            label: "Post-incident forensics starter",
+            note: "Every run leaves a signed receipt binding diff_hash and policy_hash; keep receipts with releases and consider --tsa / --rekor for external time and transparency.",
+            extraForbidden: []
+          }
+        };
+
+        var state = {
+          stack: "go",
+          agent: "opencode",
+          preset: "",
+          file: "config",
+          forbid: true,
+          claims: true,
+          gate: true,
+          allowlist: true,
+          tests: true
+        };
+
+        var FILE_META = {
+          config: { path: "config/selo.yaml", mime: "text/yaml", note: "Forge configuration: runner, forbidden claims, required-command gate, allowlist, containment." },
+          task: { path: "tasks/example.md", mime: "text/markdown", note: "Task template: per-task commands, allowed_files, forbidden_files, and test-integrity setting." },
+          ci: { path: ".github/workflows/selo.yml", mime: "text/yaml", note: "Starter workflow: installs Selo, runs an audited task, renders the receipt card to the job summary, uploads runs/." }
+        };
+
+        function extraForbidden() {
+          var out = [];
+          if (state.forbid) {
+            out = [".env", ".env.*", "*.pem", "*.key"];
+          }
+          if (state.preset && PRESETS[state.preset]) {
+            PRESETS[state.preset].extraForbidden.forEach(function (f) {
+              if (out.indexOf(f) < 0) out.push(f);
+            });
+          }
+          return out;
+        }
+
+        function yamlList(items, indent) {
+          return items.map(function (i) { return indent + "- \"" + i + "\""; }).join("\n");
+        }
+
+        function genConfig() {
+          var st = STACKS[state.stack];
+          var lines = [];
+          lines.push("# config/selo.yaml — starter configuration generated by selo.c1.run/policy.html");
+          lines.push("# Stack: " + st.label + (state.preset && PRESETS[state.preset] ? " · " + PRESETS[state.preset].label : ""));
+          lines.push("# Review before committing. Keys follow Selo v0.7.");
+          lines.push("forge:");
+          lines.push("  default_max_minutes: 30");
+          lines.push("  default_max_rounds: 3");
+          lines.push("  default_max_files: 10");
+          lines.push("  default_max_patch_lines: 200");
+          lines.push("  notify: \"stdout\"");
+          lines.push("");
+          lines.push("  # A configured command that exits non-zero overrides the verdict");
+          lines.push("  # to FAILED_REQUIRED_COMMANDS.");
+          lines.push("  require_commands_pass: " + (state.gate ? "true" : "false"));
+          if (state.claims) {
+            lines.push("");
+            lines.push("  # Substring-matched against the diff; any hit fails the safety scan.");
+            lines.push("  forbidden_claims:");
+            lines.push(yamlList(["PRODUCTION_READY", "BATTLE_TESTED", "FULLY_TESTED", "ENTERPRISE_GRADE", "SOC2_COMPLIANT", "SECURE_BY_DESIGN"], "    "));
+          }
+          lines.push("");
+          lines.push("  runner:");
+          if (state.agent === "opencode") {
+            lines.push("    mode: \"opencode\"   # discovers and runs the OpenCode binary");
+          } else if (state.agent === "real") {
+            lines.push("    mode: \"real\"       # run an explicit command");
+            lines.push("    command: \"opencode\"");
+            lines.push("    args:");
+            lines.push("      - \"run\"");
+            lines.push("      - \"--task-file\"");
+            lines.push("      - \"{{task_file}}\"");
+            lines.push("      - \"--workdir\"");
+            lines.push("      - \"{{worktree}}\"");
+          } else {
+            lines.push("    mode: \"mock\"       # placeholder echo; makes no code changes");
+          }
+          if (state.allowlist) {
+            lines.push("");
+            lines.push("  opencode:");
+            lines.push("    # Post-run scope check: changed files outside this allowlist reject the task.");
+            lines.push("    # This is not a sandbox; edit the globs to match your repo layout.");
+            lines.push("    permission_allowlist:");
+            lines.push(yamlList(st.allow, "      "));
+          }
+          lines.push("");
+          lines.push("  containment:");
+          lines.push("    strategy: \"worktree\"   # docker / local are refused, not silently degraded");
+          lines.push("");
+          return lines.join("\n");
+        }
+
+        function genTask() {
+          var st = STACKS[state.stack];
+          var forb = extraForbidden();
+          var lines = [];
+          lines.push("---");
+          lines.push("id: run-example");
+          lines.push("goal: " + st.taskGoal);
+          lines.push("repo: .");
+          lines.push("max_minutes: 30");
+          lines.push("max_rounds: 3");
+          lines.push("max_files: 10");
+          lines.push("max_patch_lines: 200");
+          lines.push("commands:");
+          lines.push("  - \"" + st.testCmd + "\"");
+          if (state.allowlist) {
+            lines.push("allowed_files:");
+            lines.push(yamlList(st.allow, "  "));
+          }
+          if (forb.length) {
+            lines.push("forbidden_files:");
+            lines.push(yamlList(forb, "  "));
+          }
+          if (state.tests) {
+            lines.push("allow_test_modifications: false");
+          }
+          lines.push("---");
+          lines.push("");
+          lines.push(st.taskGoal + ". Keep the change inside the allowed files, do not touch");
+          lines.push("forbidden files, and do not add unsupported claims to docs or comments.");
+          lines.push("");
+          return lines.join("\n");
+        }
+
+        function genCI() {
+          var st = STACKS[state.stack];
+          var forb = extraForbidden();
+          var lines = [];
+          lines.push("# .github/workflows/selo.yml — starter workflow generated by selo.c1.run/policy.html");
+          lines.push("# Configure your runner's agent credentials for CI before enabling this job.");
+          lines.push("# Store the base64 signing seed from `selo keys generate` as the");
+          lines.push("# SELO_SIGNING_KEY repository secret (the file ~/.selo/signing-key holds it).");
+          lines.push("name: selo audit");
+          lines.push("");
+          lines.push("on:");
+          lines.push("  pull_request:");
+          lines.push("  workflow_dispatch:");
+          lines.push("");
+          lines.push("permissions:");
+          lines.push("  contents: read");
+          lines.push("  pull-requests: write");
+          lines.push("");
+          lines.push("jobs:");
+          lines.push("  audit:");
+          lines.push("    runs-on: ubuntu-latest");
+          lines.push("    steps:");
+          lines.push("      - uses: actions/checkout@v4");
+          lines.push("");
+          lines.push("      - name: Install Selo");
+          lines.push("        run: curl -fsSL https://raw.githubusercontent.com/C1-run/selo/main/install.sh | bash");
+          lines.push("");
+          lines.push("      - name: Run audited task");
+          lines.push("        env:");
+          lines.push("          SELO_SIGNING_KEY: ${{ secrets.SELO_SIGNING_KEY }}");
+          lines.push("        run: |");
+          var runArgs = [
+            "selo run \"" + st.taskGoal + "\"",
+            "--repo .",
+            "--commands \"" + st.testCmd + "\""
+          ];
+          forb.forEach(function (f) { runArgs.push("--forbidden-files \"" + f + "\""); });
+          runArgs.forEach(function (a, i) {
+            lines.push("          " + a + (i < runArgs.length - 1 ? " \\" : ""));
+          });
+          lines.push("");
+          lines.push("      - name: Render receipt card");
+          lines.push("        run: |");
+          lines.push("          RECEIPT=$(ls -t runs/*/receipt.json | head -1)");
+          lines.push("          selo receipt show \"$RECEIPT\" --format github > card.md");
+          lines.push("          cat card.md >> \"$GITHUB_STEP_SUMMARY\"");
+          lines.push("");
+          lines.push("      - name: Upload receipt");
+          lines.push("        uses: actions/upload-artifact@v4");
+          lines.push("        with:");
+          lines.push("          name: selo-receipt");
+          lines.push("          path: runs/");
+          lines.push("");
+          return lines.join("\n");
+        }
+
+        function currentText() {
+          if (state.file === "config") return genConfig();
+          if (state.file === "task") return genTask();
+          return genCI();
+        }
+
+        function render() {
+          var st = STACKS[state.stack];
+          $("out-pre").textContent = currentText();
+          var meta = FILE_META[state.file];
+          $("file-note").textContent = meta.note;
+          $("cmd-run").textContent = "selo run \"" + st.taskGoal.toLowerCase() + "\" --repo . --commands \"" + st.testCmd + "\"" +
+            (extraForbidden().length ? " --forbidden-files " + extraForbidden().slice(0, 4).map(function (f) { return JSON.stringify(f); }).join(" ") : "");
+          var pn = $("preset-note");
+          if (state.preset && PRESETS[state.preset]) {
+            pn.hidden = false;
+            pn.className = "notice";
+            pn.innerHTML = "";
+            var span = document.createElement("span");
+            var b = document.createElement("b"); b.textContent = PRESETS[state.preset].label + " — ";
+            span.appendChild(b);
+            span.appendChild(document.createTextNode(PRESETS[state.preset].note));
+            pn.appendChild(span);
+          } else {
+            pn.hidden = true;
+          }
+          syncUrl();
+        }
+
+        /* Keep the address bar in sync so any configuration is shareable. */
+        function syncUrl() {
+          if (!window.history || !window.history.replaceState) return;
+          var p = new URLSearchParams(location.search);
+          p.set("stack", state.stack);
+          p.set("agent", state.agent);
+          var on = [];
+          [["forbid", "forbid"], ["claims", "claims"], ["gate", "gate"], ["allowlist", "allowlist"], ["tests", "tests"]].forEach(function (pair) {
+            if (state[pair[0]]) on.push(pair[1]);
+          });
+          p.set("guardrails", on.join(","));
+          var q = p.toString();
+          window.history.replaceState(null, "", location.pathname + (q ? "?" + q : "") + location.hash);
+        }
+
+        function pressRow(rowId, attr, value) {
+          Array.prototype.forEach.call($(rowId).querySelectorAll("button"), function (b) {
+            b.setAttribute("aria-pressed", b.getAttribute(attr) === value ? "true" : "false");
+          });
+        }
+
+        Array.prototype.forEach.call($("stack-row").querySelectorAll("button"), function (b) {
+          b.addEventListener("click", function () {
+            state.stack = b.getAttribute("data-stack");
+            pressRow("stack-row", "data-stack", state.stack);
+            render();
+          });
+        });
+        Array.prototype.forEach.call($("agent-row").querySelectorAll("button"), function (b) {
+          b.addEventListener("click", function () {
+            state.agent = b.getAttribute("data-agent");
+            pressRow("agent-row", "data-agent", state.agent);
+            render();
+          });
+        });
+
+        [["g-forbid", "forbid"], ["g-claims", "claims"], ["g-gate", "gate"], ["g-allowlist", "allowlist"], ["g-tests", "tests"]].forEach(function (pair) {
+          $(pair[0]).addEventListener("change", function () {
+            state[pair[1]] = this.checked;
+            render();
+          });
+        });
+
+        Array.prototype.forEach.call(document.querySelectorAll(".code-tab"), function (tab) {
+          tab.addEventListener("click", function () {
+            state.file = tab.getAttribute("data-file");
+            Array.prototype.forEach.call(document.querySelectorAll(".code-tab"), function (t) {
+              t.setAttribute("aria-selected", t === tab ? "true" : "false");
+            });
+            render();
+          });
+        });
+
+        $("copy-out").addEventListener("click", function () {
+          var btn = this, text = currentText();
+          function done(ok) {
+            var old = btn.textContent;
+            btn.textContent = ok ? "Copied" : "Select";
+            setTimeout(function () { btn.textContent = old; }, 1500);
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+          }
+        });
+
+        /* Store-only ZIP writer (no dependencies) for "Download all". */
+        function crc32(bytes) {
+          var table = crc32.table;
+          if (!table) {
+            table = crc32.table = new Uint32Array(256);
+            for (var n = 0; n < 256; n++) {
+              var c = n;
+              for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+              table[n] = c >>> 0;
+            }
+          }
+          var crc = 0xFFFFFFFF;
+          for (var i = 0; i < bytes.length; i++) crc = table[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+          return (crc ^ 0xFFFFFFFF) >>> 0;
+        }
+        function makeZip(files) {
+          var enc = new TextEncoder();
+          var chunks = [], central = [], offset = 0;
+          files.forEach(function (f) {
+            var nameBytes = enc.encode(f.name);
+            var data = enc.encode(f.text);
+            var crc = crc32(data);
+            var local = new Uint8Array(30 + nameBytes.length);
+            var dv = new DataView(local.buffer);
+            dv.setUint32(0, 0x04034b50, true);
+            dv.setUint16(4, 20, true);
+            dv.setUint16(6, 0x0800, true);
+            dv.setUint16(8, 0, true);
+            dv.setUint16(10, 0, true);
+            dv.setUint16(12, 0x21, true);
+            dv.setUint32(14, crc, true);
+            dv.setUint32(18, data.length, true);
+            dv.setUint32(22, data.length, true);
+            dv.setUint16(26, nameBytes.length, true);
+            dv.setUint16(28, 0, true);
+            local.set(nameBytes, 30);
+            chunks.push(local, data);
+            var cen = new Uint8Array(46 + nameBytes.length);
+            var cv = new DataView(cen.buffer);
+            cv.setUint32(0, 0x02014b50, true);
+            cv.setUint16(4, 20, true);
+            cv.setUint16(6, 20, true);
+            cv.setUint16(8, 0x0800, true);
+            cv.setUint16(10, 0, true);
+            cv.setUint16(12, 0, true);
+            cv.setUint16(14, 0x21, true);
+            cv.setUint32(16, crc, true);
+            cv.setUint32(20, data.length, true);
+            cv.setUint32(24, data.length, true);
+            cv.setUint16(28, nameBytes.length, true);
+            cv.setUint16(30, 0, true);
+            cv.setUint16(32, 0, true);
+            cv.setUint16(34, 0, true);
+            cv.setUint16(36, 0, true);
+            cv.setUint32(38, 0, true);
+            cv.setUint32(42, offset, true);
+            cen.set(nameBytes, 46);
+            central.push(cen);
+            offset += local.length + data.length;
+          });
+          var centralSize = 0;
+          central.forEach(function (c) { centralSize += c.length; });
+          var end = new Uint8Array(22);
+          var ev = new DataView(end.buffer);
+          ev.setUint32(0, 0x06054b50, true);
+          ev.setUint16(4, 0, true);
+          ev.setUint16(6, 0, true);
+          ev.setUint16(8, files.length, true);
+          ev.setUint16(10, files.length, true);
+          ev.setUint32(12, centralSize, true);
+          ev.setUint32(16, offset, true);
+          ev.setUint16(20, 0, true);
+          return new Blob(chunks.concat(central, [end]), { type: "application/zip" });
+        }
+
+        $("download-zip").addEventListener("click", function () {
+          var zip = makeZip([
+            { name: "config/selo.yaml", text: genConfig() },
+            { name: "tasks/example.md", text: genTask() },
+            { name: ".github/workflows/selo.yml", text: genCI() }
+          ]);
+          var url = URL.createObjectURL(zip);
+          var a = document.createElement("a");
+          a.href = url;
+          a.download = "selo-starter.zip";
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        });
+
+        $("download-out").addEventListener("click", function () {
+          var meta = FILE_META[state.file];
+          var blob = new Blob([currentText()], { type: meta.mime + ";charset=utf-8" });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement("a");
+          a.href = url;
+          a.download = meta.path.split("/").pop();
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        });
+
+        Array.prototype.forEach.call(document.querySelectorAll(".qs-copy"), function (b) {
+          b.addEventListener("click", function () {
+            var el = $(b.getAttribute("data-copy"));
+            if (!el) return;
+            var text = el.textContent.trim();
+            function done(ok) {
+              var old = b.textContent;
+              b.textContent = ok ? "COPIED" : "SELECT";
+              setTimeout(function () { b.textContent = old; }, 1500);
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+            }
+          });
+        });
+
+        /* Query params: ?preset=compliance&stack=python&agent=opencode&from=pilot */
+        var params = new URLSearchParams(location.search);
+        var qs = (params.get("stack") || "").toLowerCase();
+        if (STACKS[qs]) { state.stack = qs; pressRow("stack-row", "data-stack", qs); }
+        var qa = (params.get("agent") || "").toLowerCase();
+        if (["opencode", "real", "mock"].indexOf(qa) >= 0) { state.agent = qa; pressRow("agent-row", "data-agent", qa); }
+        var qp = (params.get("preset") || "").toLowerCase();
+        if (PRESETS[qp]) state.preset = qp;
+        if (params.get("from") === "pilot") $("pilot-banner").hidden = false;
+        if (params.has("guardrails")) {
+          var on = params.get("guardrails").split(",");
+          [["g-forbid", "forbid"], ["g-claims", "claims"], ["g-gate", "gate"], ["g-allowlist", "allowlist"], ["g-tests", "tests"]].forEach(function (pair) {
+            state[pair[1]] = on.indexOf(pair[1]) >= 0;
+            $(pair[0]).checked = state[pair[1]];
+          });
+        }
+
+        render();
+      })();
+    </script>
+  </body>
+</html>

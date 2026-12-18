@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Receipt verifier — Selo</title>
+    <meta name="description" content="Verify a signed Selo receipt in your browser: Ed25519 signature, receipt hash, policy verdict, and pinned signer fingerprint." />
+    <link rel="canonical" href="https://selo.c1.run/verify.html" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://selo.c1.run/verify.html" />
+    <meta property="og:title" content="Receipt verifier — Selo" />
+    <meta property="og:description" content="Verify a signed Selo receipt in your browser: Ed25519 signature, receipt hash, policy verdict, and pinned signer fingerprint." />
+    <meta property="og:image" content="https://selo.c1.run/social-preview.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta property="og:image:alt" content="Selo — signed safety receipts for AI coding agents: audit the diff, sign the verdict, verify the receipt." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Receipt verifier — Selo" />
+    <meta name="twitter:description" content="Verify a signed Selo receipt in your browser: Ed25519 signature, receipt hash, policy verdict, and pinned signer fingerprint." />
+    <meta name="twitter:image" content="https://selo.c1.run/social-preview.png" />
+    <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="%230A0F13"/><text x="16" y="22" font-family="monospace" font-size="16" font-weight="bold" fill="%2389CEFF" text-anchor="middle">S</text></svg>' />
+    <link rel="stylesheet" href="/site.css" />
+    <script src="/site.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="wrap">
+        <div class="brand-group">
+          <a class="brand" href="/" aria-label="Selo home">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2.5 4.5 5.5v6c0 4.6 3.2 8.6 7.5 10 4.3-1.4 7.5-5.4 7.5-10v-6L12 2.5Z"/>
+              <path d="m8.8 12 2.2 2.2 4.2-4.4"/>
+            </svg>
+            <span>SELO</span>
+          </a>
+          <span class="ver-pill">RECEIPT VERIFIER</span>
+        </div>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="/">Home</a>
+          <a href="/solutions.html">Solutions</a>
+          <a href="/policy.html">Policy generator</a>
+          <a href="/#quickstart">Quick start</a>
+        </nav>
+        <div class="nav-actions">
+          <a class="btn" href="/">← Back to landing</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="page-hero">
+        <div class="wrap">
+          <h1>Verify a signed Selo receipt</h1>
+          <p>
+            Paste any <code>receipt.json</code> and an optional pinned Ed25519 public key to inspect the verdict,
+            policy hits, and diff hash — or load the public sample fixture below. Verification runs locally in
+            your browser with a Zig-compiled WebAssembly Ed25519 kernel (Web Crypto fallback); nothing is uploaded.
+          </p>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="wrap two-col">
+          <!-- Input side -->
+          <div class="panel">
+            <div class="toolbar">
+              <span class="kicker">1 · Load a receipt</span>
+              <div class="chip-row" role="group" aria-label="Sample receipts">
+                <button class="chip-btn" type="button" id="load-fixture" aria-pressed="true">Public fixture · FAILED_SAFETY</button>
+                <button class="chip-btn" type="button" id="load-pass" aria-pressed="false">Signed PASS sample</button>
+                <button class="chip-btn" type="button" id="load-tampered" aria-pressed="false">Tampered copy</button>
+                <button class="chip-btn" type="button" id="load-clear" aria-pressed="false">Clear</button>
+              </div>
+            </div>
+
+            <div>
+              <label class="field-label" for="pin-key">Pinned Ed25519 public key (optional)</label>
+              <input class="input" id="pin-key" type="text" spellcheck="false" autocomplete="off" value="19544fa90c82344c9e2b53346d54f58bb928970581831ea4cbdf04f2f55ff145" />
+              <p style="margin-top:6px; font-size:12px; line-height:17px; color:var(--fg-faint);">
+                A 64-char hex fingerprint, a base64 Ed25519 public key, or blank to check integrity only
+                (provenance will read <code>UNPINNED</code>). Each sample button pins its own demo key:
+                FAILED_SAFETY <code>19544fa9…</code>, PASS sample <code>10ff42fc…</code>.
+              </p>
+            </div>
+
+            <div>
+              <div class="toolbar" style="margin-bottom:6px;">
+                <label class="field-label" for="receipt-json" style="margin:0;">Receipt JSON payload</label>
+                <label class="btn" style="min-height:30px; padding:4px 10px; font-size:12px; cursor:pointer;">
+                  Choose file…
+                  <input id="file-input" type="file" accept=".json,application/json" class="sr-only" />
+                </label>
+              </div>
+              <textarea class="input" id="receipt-json" spellcheck="false" placeholder='{ "receipt_id": "…", "verdict": "…", "signature": "…", "public_key": "…" }'></textarea>
+            </div>
+
+            <div class="toolbar">
+              <button class="btn primary" type="button" id="verify-btn">Verify receipt signature</button>
+              <span id="verify-status" class="form-msg" role="status" aria-live="polite"></span>
+            </div>
+
+            <p class="verify-caveat">
+              The verifier checks the Ed25519 signature over Selo's canonical JSON, recomputes the receipt hash,
+              and compares the signer fingerprint with your pinned key. A valid signature proves the receipt is
+              intact and who signed it — not that the code is safe. It does not check anchor, TSA, or Rekor fields.
+            </p>
+          </div>
+
+          <!-- Result side -->
+          <div class="panel" aria-live="polite">
+            <span class="kicker">2 · Verification result</span>
+
+            <div id="result-empty" class="empty-note">
+              Load a receipt and press <b>Verify receipt signature</b>.
+            </div>
+
+            <div id="result-body" hidden>
+              <div class="result-badges" id="result-badges"></div>
+
+              <div class="notice" id="result-summary" style="margin-top:12px;"></div>
+
+              <dl class="kv" id="result-kv" style="margin-top:14px;"></dl>
+
+              <div id="findings-wrap" style="margin-top:14px;" hidden>
+                <span class="kicker">Audit findings</span>
+                <ul class="hits" id="result-hits" style="margin-top:6px;"></ul>
+              </div>
+
+              <div style="margin-top:16px;">
+                <span class="kicker">Verify offline in your terminal</span>
+                <div class="install-bar" style="margin-top:6px;">
+                  <code id="offline-cmd">selo verify receipt.json --pubkey 19544fa90c82344c9e2b53346d54f58bb928970581831ea4cbdf04f2f55ff145</code>
+                  <button class="copy-btn" type="button" id="copy-offline" aria-label="Copy verify command">Copy</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <div class="footer-row">
+          <span>C1-RUN // SELO · APACHE-2.0</span>
+          <div class="links">
+            <a href="/">Landing</a>
+            <a href="/policy.html">Policy generator</a>
+            <a href="/solutions.html">Solutions</a>
+            <a href="https://github.com/C1-run/selo" rel="noopener">GitHub</a>
+            <a href="https://c1.run/privacy" rel="noopener">Privacy</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <script src="/verify-core.js"></script>
+    <script>
+      (function () {
+        "use strict";
+        var SV = window.SeloVerify;
+        var $ = function (id) { return document.getElementById(id); };
+        var textarea = $("receipt-json");
+        var pinInput = $("pin-key");
+        var verifyBtn = $("verify-btn");
+        var statusEl = $("verify-status");
+        var fixtureCache = null;
+        var passCache = null;
+
+        function setStatus(kind, text) {
+          statusEl.className = "form-msg" + (kind ? " " + kind : "");
+          statusEl.textContent = text || "";
+        }
+
+        function loadFixture() {
+          if (fixtureCache) return Promise.resolve(fixtureCache);
+          return fetch("/playground-receipt.json", { cache: "no-store" }).then(function (res) {
+            if (!res.ok) throw new Error("Could not fetch the sample receipt (HTTP " + res.status + ")");
+            return res.json();
+          }).then(function (r) { fixtureCache = r; return r; });
+        }
+
+        function loadPassFixture() {
+          if (passCache) return Promise.resolve(passCache);
+          return fetch("/playground-receipt-pass.json", { cache: "no-store" }).then(function (res) {
+            if (!res.ok) throw new Error("Could not fetch the PASS sample receipt (HTTP " + res.status + ")");
+            return res.json();
+          }).then(function (r) { passCache = r; return r; });
+        }
+
+        function setActiveSample(id) {
+          ["load-fixture", "load-pass", "load-tampered", "load-clear"].forEach(function (x) {
+            $(x).setAttribute("aria-pressed", x === id ? "true" : "false");
+          });
+        }
+
+        function pretty(r) { return JSON.stringify(r, null, 2); }
+
+        function runVerify() {
+          var raw = textarea.value.trim();
+          $("result-empty").hidden = true;
+          $("result-body").hidden = true;
+          if (!raw) {
+            setStatus("err", "Paste a receipt JSON payload first.");
+            $("result-empty").hidden = false;
+            return;
+          }
+          var r;
+          try {
+            r = JSON.parse(raw);
+          } catch (e) {
+            setStatus("err", "That is not valid JSON: " + e.message);
+            return;
+          }
+          setStatus("", "Verifying…");
+          verifyBtn.disabled = true;
+          SV.verifyReceiptObject(r, pinInput.value).then(function (v) {
+            setStatus("", "");
+            renderResult(r, v);
+          }).catch(function (err) {
+            setStatus("err", "");
+            $("result-empty").hidden = true;
+            $("result-body").hidden = false;
+            $("result-badges").innerHTML = "";
+            $("result-summary").className = "notice bad";
+            $("result-summary").textContent = "Could not verify: " + (err && err.message ? err.message : "unknown error");
+            $("result-kv").innerHTML = "";
+            $("findings-wrap").hidden = true;
+          }).then(function () {
+            verifyBtn.disabled = false;
+          });
+        }
+
+        function badge(text, kind) {
+          var span = document.createElement("span");
+          span.className = "badge" + (kind ? " " + kind : "");
+          span.textContent = text;
+          return span;
+        }
+
+        function copyText(text, btn) {
+          function done(ok) {
+            var old = btn.textContent;
+            btn.textContent = ok ? "COPIED" : "FAILED";
+            setTimeout(function () { btn.textContent = old; }, 1200);
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+          } else { done(false); }
+        }
+
+        function kvRow(dl, k, val, copyable) {
+          var dt = document.createElement("dt"); dt.textContent = k;
+          var dd = document.createElement("dd");
+          var span = document.createElement("span"); span.textContent = val || "—";
+          dd.appendChild(span);
+          if (copyable && val) {
+            var b = document.createElement("button");
+            b.type = "button";
+            b.className = "copy-btn kv-copy";
+            b.textContent = "Copy";
+            b.setAttribute("aria-label", "Copy " + k);
+            b.addEventListener("click", function () { copyText(String(val), b); });
+            dd.appendChild(b);
+          }
+          dl.appendChild(dt); dl.appendChild(dd);
+        }
+
+        function renderResult(r, v) {
+          $("result-empty").hidden = true;
+          $("result-body").hidden = false;
+
+          var badges = $("result-badges");
+          badges.innerHTML = "";
+          var okAll = v.sigOk && v.hashMatch && v.provenance === "PINNED";
+          badges.appendChild(badge(v.sigOk ? "SIGNATURE VALID" : "SIGNATURE INVALID", v.sigOk ? "ok" : "bad"));
+          badges.appendChild(badge("VERDICT · " + v.verdict, v.verdict === "SUCCESS_WITH_RECEIPT" ? "ok" : (v.verdict === "PASS" ? "ok" : "bad")));
+          badges.appendChild(badge("PROVENANCE · " + v.provenance, v.provenance === "PINNED" ? "ok" : (v.provenance === "UNPINNED" ? "warn" : "bad")));
+          badges.appendChild(badge(v.hashMatch ? "RECEIPT HASH MATCHES" : "RECEIPT HASH MISMATCH", v.hashMatch ? "ok" : "bad"));
+
+          var summary = $("result-summary");
+          if (okAll) {
+            summary.className = "notice ok";
+            summary.textContent = "VALID — the Ed25519 signature verifies over the canonical receipt, receipt_hash matches, and the signer fingerprint matches the pinned key (" + SV.shortFp(v.fp) + ").";
+          } else if (v.sigOk && v.hashMatch && v.provenance === "UNPINNED") {
+            summary.className = "notice warn";
+            summary.textContent = "Internally consistent, but UNPINNED — the signature verifies, yet no key was pinned to prove who signed it. Signer fingerprint: " + v.fp;
+          } else if (v.sigOk && v.hashMatch) {
+            summary.className = "notice bad";
+            summary.textContent = "KEY MISMATCH — the receipt is internally consistent, but it was signed by " + SV.shortFp(v.fp) + ", not the pinned key " + SV.shortFp(v.expectedFp) + ".";
+          } else if (!v.sigOk) {
+            summary.className = "notice bad";
+            summary.textContent = "INVALID — the signature does not match the canonical receipt. The JSON was modified after signing, or signed by a different key.";
+          } else {
+            summary.className = "notice bad";
+            summary.textContent = "INVALID — signature verified, but the recorded receipt_hash does not match the canonical JSON.";
+          }
+
+          var dl = $("result-kv");
+          dl.innerHTML = "";
+          kvRow(dl, "Receipt ID", v.receiptId, true);
+          kvRow(dl, "Task ID", v.taskId, true);
+          kvRow(dl, "Started", v.startedAt);
+          kvRow(dl, "Selo version", v.seloVersion);
+          kvRow(dl, "Verification engine", v.engine === "zig-wasm" ? "Zig Ed25519 kernel (WebAssembly, in-browser)" : "Web Crypto (browser fallback)");
+          kvRow(dl, "Signer key", v.keyMode + (v.keySource ? " · " + v.keySource : ""));
+          kvRow(dl, "diff_sha256", v.diffHash, true);
+          kvRow(dl, "policy_hash", v.policyHash, true);
+          kvRow(dl, "receipt_hash (recomputed)", v.hashHex, true);
+          kvRow(dl, "signer fingerprint", v.fp, true);
+          if (v.expectedFp) kvRow(dl, "pinned fingerprint", v.expectedFp, true);
+
+          var hits = v.safetyHits;
+          $("findings-wrap").hidden = hits.length === 0;
+          var ul = $("result-hits");
+          ul.innerHTML = "";
+          hits.forEach(function (h) {
+            var li = document.createElement("li");
+            var mark = document.createElement("span");
+            mark.className = "mark bad"; mark.textContent = "×";
+            var span = document.createElement("span"); span.textContent = h;
+            li.appendChild(mark); li.appendChild(span); ul.appendChild(li);
+          });
+
+          var pin = pinInput.value.trim();
+          var cmd = "selo verify receipt.json" + (pin ? " --pubkey " + (SV.isHexFingerprint(pin) ? pin.toLowerCase() : v.fp) : "");
+          $("offline-cmd").textContent = cmd;
+        }
+
+        $("load-fixture").addEventListener("click", function () {
+          setActiveSample("load-fixture");
+          pinInput.value = SV.PINNED_FP;
+          loadFixture().then(function (r) {
+            textarea.value = pretty(r);
+            runVerify();
+          }).catch(function (e) { setStatus("err", e.message); });
+        });
+
+        $("load-pass").addEventListener("click", function () {
+          setActiveSample("load-pass");
+          pinInput.value = SV.PASS_PINNED_FP;
+          loadPassFixture().then(function (r) {
+            textarea.value = pretty(r);
+            runVerify();
+          }).catch(function (e) { setStatus("err", e.message); });
+        });
+
+        $("load-tampered").addEventListener("click", function () {
+          setActiveSample("load-tampered");
+          pinInput.value = SV.PINNED_FP;
+          loadFixture().then(function (r) {
+            var t = JSON.parse(JSON.stringify(r));
+            t.verdict = "SUCCESS_WITH_RECEIPT";
+            textarea.value = pretty(t);
+            runVerify();
+          }).catch(function (e) { setStatus("err", e.message); });
+        });
+
+        $("load-clear").addEventListener("click", function () {
+          setActiveSample("load-clear");
+          textarea.value = "";
+          $("result-body").hidden = true;
+          $("result-empty").hidden = false;
+          setStatus("", "");
+        });
+
+        $("file-input").addEventListener("change", function (e) {
+          var f = e.target.files && e.target.files[0];
+          if (!f) return;
+          readReceiptFile(f);
+        });
+
+        function readReceiptFile(f) {
+          var reader = new FileReader();
+          reader.onload = function () {
+            textarea.value = String(reader.result || "");
+            setActiveSample("");
+            runVerify();
+          };
+          reader.readAsText(f);
+        }
+
+        /* Drag a receipt.json onto the textarea to load and verify it. */
+        ["dragenter", "dragover"].forEach(function (ev) {
+          textarea.addEventListener(ev, function (e) {
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+            textarea.classList.add("drop-target");
+          });
+        });
+        ["dragleave", "dragend"].forEach(function (ev) {
+          textarea.addEventListener(ev, function () { textarea.classList.remove("drop-target"); });
+        });
+        textarea.addEventListener("drop", function (e) {
+          e.preventDefault();
+          textarea.classList.remove("drop-target");
+          var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (f) readReceiptFile(f);
+        });
+
+        verifyBtn.addEventListener("click", runVerify);
+
+        $("copy-offline").addEventListener("click", function () {
+          var btn = this, text = $("offline-cmd").textContent.trim();
+          function done(ok) {
+            var old = btn.textContent;
+            btn.textContent = ok ? "COPIED" : "SELECT";
+            setTimeout(function () { btn.textContent = old; }, 1500);
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+          }
+        });
+
+        /* Load and verify the public fixture on first visit. */
+        $("load-fixture").click();
+      })();
+    </script>
+  </body>
+</html>

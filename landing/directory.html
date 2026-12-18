@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Public verified receipts directory — Selo concept preview</title>
+    <meta name="description" content="Concept preview of a public directory of repositories shipping AI-assisted code with signed Selo receipts. Not live; sample data only." />
+    <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="%230A0F13"/><text x="16" y="22" font-family="monospace" font-size="16" font-weight="bold" fill="%2389CEFF" text-anchor="middle">S</text></svg>' />
+    <link rel="stylesheet" href="/site.css" />
+    <script src="/site.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="wrap">
+        <div class="brand-group">
+          <a class="brand" href="/" aria-label="Selo home">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2.5 4.5 5.5v6c0 4.6 3.2 8.6 7.5 10 4.3-1.4 7.5-5.4 7.5-10v-6L12 2.5Z"/>
+              <path d="m8.8 12 2.2 2.2 4.2-4.4"/>
+            </svg>
+            <span>SELO</span>
+          </a>
+          <span class="ver-pill">VERIFIED DIRECTORY · CONCEPT</span>
+        </div>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="/">Home</a>
+          <a href="/verify.html">Verifier</a>
+          <a href="/policy.html">Policy generator</a>
+          <a href="/solutions.html">Solutions</a>
+        </nav>
+        <div class="nav-actions">
+          <a class="btn" href="/verify.html">Verify JSON</a>
+          <a class="btn primary" href="/#plans">Add your repo</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="page-hero">
+        <div class="wrap">
+          <div class="notice warn" style="margin-bottom:16px;">
+            <span><b>CONCEPT PREVIEW — NOT LIVE.</b> No public directory is indexed today. Every repository, count, and receipt below is sample data illustrating the design. Selo does not publish or collect receipts from your machine.</span>
+          </div>
+          <span class="kicker">Public verified agent receipts</span>
+          <h1>Repositories shipping AI-assisted code with signed receipts</h1>
+          <p>
+            The planned directory would list repositories that opt in and attach Ed25519-signed Selo receipts to
+            their pull requests. Counts would be recomputed from signed artifacts — never self-reported.
+          </p>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="wrap" style="display:flex; flex-direction:column; gap:20px;">
+          <div class="stat-grid">
+            <div class="stat"><span>Verified PRs</span><b>1,428</b></div>
+            <div class="stat"><span>Clean pass rate</span><b>94.2%</b></div>
+            <div class="stat"><span>Violations caught</span><b>83</b></div>
+            <div class="stat"><span>Connected repos</span><b>186</b></div>
+          </div>
+
+          <div class="toolbar">
+            <div class="chip-row" role="tablist" aria-label="Filter by language" id="lang-tabs">
+              <button class="chip-btn" role="tab" data-lang="all" aria-selected="true">All</button>
+              <button class="chip-btn" role="tab" data-lang="Go" aria-selected="false">Go</button>
+              <button class="chip-btn" role="tab" data-lang="TypeScript" aria-selected="false">TypeScript</button>
+              <button class="chip-btn" role="tab" data-lang="Python" aria-selected="false">Python</button>
+              <button class="chip-btn" role="tab" data-lang="Rust" aria-selected="false">Rust</button>
+            </div>
+            <div class="filter-row">
+              <label class="sr-only" for="dir-search">Search repositories</label>
+              <input class="input" id="dir-search" type="search" placeholder="Search repositories…" />
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Repository</th><th>Language</th><th>Verified PRs</th><th>Clean pass rate</th>
+                  <th>Violations caught</th><th>Latest sample receipt</th>
+                </tr>
+              </thead>
+              <tbody id="dir-rows"></tbody>
+            </table>
+            <div class="empty-note" id="dir-empty" hidden>No sample rows match these filters.</div>
+          </div>
+          <p class="fineprint" style="margin-top:0;">
+            SAMPLE DATA ONLY — rows illustrate how an opt-in directory could look. Nothing here is a real customer,
+            a real receipt, or an endorsement.
+          </p>
+
+          <div class="panel">
+            <div class="toolbar">
+              <div>
+                <h2>Want your repository listed with verified receipts?</h2>
+                <p style="margin-top:6px;">
+                  There is no listing process yet. Today you can generate a starter policy and workflow, or request
+                  the $0 guided setup pilot for one repository.
+                </p>
+              </div>
+              <div class="cta-row">
+                <a class="btn primary" href="/policy.html">Generate a starter policy</a>
+                <a class="btn" href="/#plans">Request $0 pilot</a>
+              </div>
+            </div>
+            <p class="verify-caveat">
+              A directory listing would never replace verification: anyone can check a receipt offline with
+              <code>selo verify</code> or in the browser <a href="/verify.html">verifier</a>.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <div class="footer-row">
+          <span>C1-RUN // SELO · APACHE-2.0</span>
+          <div class="links">
+            <a href="/">Landing</a>
+            <a href="/verify.html">Verifier</a>
+            <a href="/policy.html">Policy generator</a>
+            <a href="/solutions.html">Solutions</a>
+            <a href="https://github.com/C1-run/selo" rel="noopener">GitHub</a>
+            <a href="https://c1.run/privacy" rel="noopener">Privacy</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        "use strict";
+        var $ = function (id) { return document.getElementById(id); };
+        var REPOS = [
+          { name: "sample-org/auth-core", lang: "Go", prs: 148, rate: "96.4%", caught: 5, receipt: "c1f-1794620411" },
+          { name: "sample-org/billing-api", lang: "TypeScript", prs: 92, rate: "93.1%", caught: 6, receipt: "c1f-1794618953" },
+          { name: "sample-org/api-gateway", lang: "Go", prs: 131, rate: "95.0%", caught: 7, receipt: "c1f-1794601122" },
+          { name: "sample-org/web-console", lang: "TypeScript", prs: 77, rate: "92.8%", caught: 5, receipt: "c1f-1794598207" },
+          { name: "sample-org/ml-pipeline", lang: "Python", prs: 64, rate: "90.6%", caught: 6, receipt: "c1f-1794591104" },
+          { name: "sample-org/ledger-core", lang: "Rust", prs: 58, rate: "98.3%", caught: 1, receipt: "c1f-1794587730" },
+          { name: "sample-org/data-connectors", lang: "Python", prs: 41, rate: "88.4%", caught: 5, receipt: "c1f-1794582201" },
+          { name: "sample-org/edge-router", lang: "Rust", prs: 36, rate: "97.2%", caught: 1, receipt: "c1f-1794576190" }
+        ];
+        var lang = "all";
+
+        function render() {
+          var q = ($("dir-search").value || "").trim().toLowerCase();
+          var list = REPOS.filter(function (r) {
+            if (lang !== "all" && r.lang !== lang) return false;
+            if (q && r.name.toLowerCase().indexOf(q) < 0) return false;
+            return true;
+          });
+          var tb = $("dir-rows");
+          tb.innerHTML = "";
+          $("dir-empty").hidden = list.length !== 0;
+          list.forEach(function (r) {
+            var tr = document.createElement("tr");
+            var tdName = document.createElement("td");
+            tdName.className = "mono";
+            tdName.style.color = "var(--fg)";
+            tdName.textContent = r.name;
+            tr.appendChild(tdName);
+            var tdLang = document.createElement("td"); tdLang.textContent = r.lang; tr.appendChild(tdLang);
+            var tdPrs = document.createElement("td"); tdPrs.className = "mono num"; tdPrs.textContent = String(r.prs); tr.appendChild(tdPrs);
+            var tdRate = document.createElement("td"); tdRate.className = "mono num"; tdRate.style.color = "var(--success-fg)"; tdRate.textContent = r.rate; tr.appendChild(tdRate);
+            var tdCaught = document.createElement("td"); tdCaught.className = "mono num"; tdCaught.textContent = String(r.caught); tr.appendChild(tdCaught);
+            var tdRec = document.createElement("td"); tdRec.className = "mono";
+            var a = document.createElement("a"); a.href = "/verify.html"; a.textContent = r.receipt;
+            tdRec.appendChild(a); tr.appendChild(tdRec);
+            tb.appendChild(tr);
+          });
+        }
+
+        Array.prototype.forEach.call($("lang-tabs").querySelectorAll("button"), function (b) {
+          b.addEventListener("click", function () {
+            lang = b.getAttribute("data-lang");
+            Array.prototype.forEach.call($("lang-tabs").querySelectorAll("button"), function (x) {
+              x.setAttribute("aria-selected", x === b ? "true" : "false");
+            });
+            render();
+          });
+        });
+        $("dir-search").addEventListener("input", render);
+        render();
+      })();
+    </script>
+  </body>
+</html>

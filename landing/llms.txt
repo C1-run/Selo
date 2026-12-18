@@ -11,3 +11,6 @@ Selo is for teams shipping agent-written code: catch forbidden-file edits, secre
 - Honest limits: the README's "Why not Selo" section lists what does not exist.
 - Early-access pilots: free for the first cohort — https://selo.c1.run/#pilot
 - Contact: hello@outreach.c1.run
+- Receipt verifier (runs in your browser): https://selo.c1.run/verify.html
+- Starter policy generator: https://selo.c1.run/policy.html
+- Solutions & use cases: https://selo.c1.run/solutions.html

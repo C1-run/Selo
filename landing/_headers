@@ -1,0 +1,25 @@
+# Cloudflare Pages / Netlify-style response headers for selo.c1.run.
+# The Zig dev server (tools/selo-site) sends the same security headers itself.
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://c1.run; form-action 'self' https://c1.run; frame-ancestors 'none'; base-uri 'self'; object-src 'none'
+
+/verify.wasm
+  Content-Type: application/wasm
+  Cache-Control: public, max-age=600
+
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/site.css
+  Cache-Control: public, max-age=600
+
+/site.js
+  Cache-Control: public, max-age=600
+
+/verify-core.js
+  Cache-Control: public, max-age=600
