@@ -6,6 +6,8 @@ for an early project — breaking config or receipt-schema changes bump the mino
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-12-19
+
 ### Added
 
 - **Landing site: in-browser receipt verifier and starter policy generator.**
