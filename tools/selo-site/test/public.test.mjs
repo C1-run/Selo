@@ -9,6 +9,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
+import net from "node:net";
 import {
   loadPlaywright, launch, openPage, cspViolations, httpGet, noOverflow, makeChecker, BASE_URL,
 } from "./lib.mjs";
@@ -56,6 +57,44 @@ await t.step("security headers + wasm + hidden files", async () => {
   const og = await httpGet("/social-preview.png");
   t.check("OG image 200 image/png", og.status === 200 && og.headers.get("content-type") === "image/png", og.headers.get("content-type") || "");
   t.check("OG image is 1280×640 PNG", og.bytes[0] === 0x89 && og.bytes[1] === 0x50 && og.bytes[16] === 0x00 && og.bytes[17] === 0x00 && og.bytes[18] === 0x05 && og.bytes[19] === 0x00 && og.bytes[20] === 0x00 && og.bytes[21] === 0x00 && og.bytes[22] === 0x02 && og.bytes[23] === 0x80, [...og.bytes.slice(16, 24)].join(","));
+});
+
+/* ------------------------------------------------------------------ */
+t.section("connection handling");
+
+await t.step("keep-alive connections do not starve the server", async () => {
+  // Regression: responses used to stay on keep-alive, pinning one worker task
+  // per idle socket. A browser's parallel connections (Chromium opens ~6 per
+  // page) exhausted the workers on a 4-vCPU runner, so page loads hung until
+  // Playwright timed out. Every response must close its connection.
+  const port = Number(new URL(BASE_URL).port || "80");
+  const sockets = [];
+  const replies = await Promise.all(
+    Array.from({ length: 16 }, () =>
+      new Promise((resolve) => {
+        const s = net.connect(port, "127.0.0.1", () => {
+          s.write("GET / HTTP/1.1\r\nHost: 127.0.0.1:" + port + "\r\nConnection: keep-alive\r\n\r\n");
+        });
+        let buf = "";
+        let settled = false;
+        const finish = (closed) => {
+          if (settled) return;
+          settled = true;
+          resolve({ ok: buf.includes("</html>"), closed });
+        };
+        s.on("data", (d) => { buf += d.toString(); });
+        s.on("close", () => finish(true));
+        s.on("error", () => finish(true));
+        setTimeout(() => { s.destroy(); finish(false); }, 4000);
+        sockets.push(s);
+      }),
+    ),
+  );
+  t.check("16 parallel requests all answered", replies.every((r) => r.ok), replies.filter((r) => !r.ok).length + " unanswered");
+  t.check("server closes each connection after the response", replies.every((r) => r.closed), replies.filter((r) => !r.closed).length + " still open");
+  const fresh = await httpGet("/verify.html", { signal: AbortSignal.timeout(3000) });
+  t.check("fresh request served afterwards", fresh.status === 200, "status " + fresh.status);
+  for (const s of sockets) s.destroy();
 });
 
 /* ------------------------------------------------------------------ */

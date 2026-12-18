@@ -27,6 +27,12 @@ for an early project — breaking config or receipt-schema changes bump the mino
 
 ### Fixed
 
+- **`tools/selo-site` static server no longer starves on keep-alive connections.**
+  Every response kept the connection alive, pinning one worker task per idle
+  socket; a browser opening several parallel connections per page exhausted the
+  workers on a 4-vCPU CI runner and page loads hung. Responses now close their
+  connection (`keep_alive = false`), and the Playwright suite holds 16 parallel
+  keep-alive sockets to catch a regression.
 - **A run with no diff could fail the safety scan on pre-existing content.**
   `ForbiddenClaimsCheck` and `SecretScanCheck` passed an empty changed-file list
   to the diff-scoped scanners, which fall back to scanning the whole worktree; a

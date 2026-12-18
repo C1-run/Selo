@@ -172,6 +172,14 @@ fn handleConnection(context: *Context, stream: Io.net.Stream) void {
     const io = context.io;
     defer stream.close(io);
 
+    // Each connection runs on a worker task from the accept group. An idle
+    // keep-alive connection would pin its worker while waiting for the next
+    // request; a browser opens several parallel connections per page
+    // (Chromium ~6), so on a small runner the workers get exhausted and new
+    // requests never complete (observed as Playwright `page.goto` timeouts).
+    // Every response is therefore sent with `keep_alive = false`: one request
+    // per connection, worker released immediately.
+
     var recv_buffer: [16 * 1024]u8 = undefined;
     var send_buffer: [16 * 1024]u8 = undefined;
     var conn_reader = stream.reader(io, &recv_buffer);
@@ -206,7 +214,7 @@ fn serveRequest(request: *std.http.Server.Request, context: *Context) !void {
     if (mem.eql(u8, raw_path, "/__health")) {
         return request.respond(
             "{\"ok\":true,\"server\":\"selo-site\",\"runtime\":\"zig\"}\n",
-            .{ .extra_headers = &.{
+            .{ .keep_alive = false, .extra_headers = &.{
                 .{ .name = "content-type", .value = "application/json; charset=utf-8" },
                 .{ .name = "cache-control", .value = "no-store" },
             } },
@@ -280,7 +288,7 @@ fn serveFromDir(request: *std.http.Server.Request, context: *Context, dir: Io.Di
         .{ .name = "content-security-policy", .value = csp_value },
     };
 
-    try request.respond(body[0], .{ .extra_headers = &headers });
+    try request.respond(body[0], .{ .keep_alive = false, .extra_headers = &headers });
 }
 
 fn respondText(
@@ -300,6 +308,7 @@ fn respondText(
     }
     try request.respond(body, .{
         .status = status,
+        .keep_alive = false,
         .extra_headers = headers_buf[0..count],
     });
 }
@@ -317,7 +326,7 @@ fn respondNotFound(request: *std.http.Server.Request, context: *Context) !void {
             .{ .name = "permissions-policy", .value = permissions_policy_value },
             .{ .name = "content-security-policy", .value = csp_value },
         };
-        return request.respond(page, .{ .status = .not_found, .extra_headers = &headers });
+        return request.respond(page, .{ .status = .not_found, .keep_alive = false, .extra_headers = &headers });
     }
     return respondText(request, .not_found, "404 not found\n", null);
 }
