@@ -1,6 +1,8 @@
 package pipeline
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/C1-run/selo/internal/governor"
@@ -160,4 +162,58 @@ func (m *mockCheck) Run(ctx *CheckContext) *CheckResult {
 		return nil
 	}
 	return &CheckResult{Hits: m.hits, Violation: m.violation}
+}
+
+// A run with no diff changed nothing, so the diff-scoped scans must not fall
+// back to scanning the whole worktree: that flagged pre-existing content the
+// agent never wrote (the mock-mode dogfood run failed on the repository's own
+// CHANGELOG.md and cmd/selo/cmd_init.go for exactly this reason).
+func TestForbiddenClaimsCheckEmptyDiffHasNoHits(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "CHANGELOG.md"), []byte("claim: PRODUCTION_READY\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	result := ForbiddenClaimsCheck{}.Run(&CheckContext{
+		Diff:            "",
+		WorktreePath:    dir,
+		ForbiddenClaims: []string{"PRODUCTION_READY"},
+		ChangedFiles:    nil,
+	})
+	if result != nil {
+		t.Errorf("empty diff must not scan pre-existing files, got %v", result.Hits)
+	}
+}
+
+func TestSecretScanCheckEmptyDiffHasNoHits(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "fixture.txt"), []byte("aws = AKIAIOSFODNN7EXAMPLE\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	result := SecretScanCheck{}.Run(&CheckContext{
+		Diff:         "",
+		WorktreePath: dir,
+		ChangedFiles: nil,
+	})
+	if result != nil {
+		t.Errorf("empty diff must not scan pre-existing fixtures, got %v", result.Hits)
+	}
+}
+
+// The empty-diff short-circuit must not weaken a real change: the same file
+// is still caught when it is part of the diff.
+func TestForbiddenClaimsCheckWithDiffStillHits(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "notes.md"), []byte("claim: PRODUCTION_READY\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	diff := "diff --git a/notes.md b/notes.md\n--- a/notes.md\n+++ b/notes.md\n@@ -0,0 +1 @@\n+claim: PRODUCTION_READY\n"
+	result := ForbiddenClaimsCheck{}.Run(&CheckContext{
+		Diff:            diff,
+		WorktreePath:    dir,
+		ForbiddenClaims: []string{"PRODUCTION_READY"},
+		ChangedFiles:    []string{"notes.md"},
+	})
+	if result == nil || len(result.Hits) == 0 {
+		t.Fatal("expected a forbidden-claims hit for a changed file")
+	}
 }

@@ -1,35 +1,48 @@
 # Deployment Guide
 
-Production deployment, CI/CD, and Docker setup for Selo.
+How to install and run Selo where your repositories live.
 
-## Deployment Options
+Selo is a CLI, not a hosted service. It runs inside your repository (or your CI
+runner), executes the coding agent in a throwaway Git worktree, audits the
+resulting diff, and writes a signed receipt. Nothing is uploaded, and there is
+no server component to operate.
 
-| Method | Use Case | Complexity |
-|--------|----------|------------|
-| Binary | Single server | Low |
-| Docker | Containerized | Medium |
-| Systemd | Linux service | Medium |
-| Kubernetes | Cluster | High |
+## Install
 
----
+### Release binary (recommended)
 
-## Binary Installation
-
-### Download
+`install.sh` downloads the release asset for your platform, verifies
+`checksums.txt` against the cosign **keyless** signature and the SLSA build
+provenance, and fails closed if verification cannot be completed.
 
 ```bash
-# Linux (amd64)
-curl -L https://github.com/C1-run/selo/releases/latest/download/selo-linux-amd64 -o selo
-chmod +x selo
-sudo mv selo /usr/local/bin/
-
-# macOS (arm64)
-curl -L https://github.com/C1-run/selo/releases/latest/download/selo-darwin-arm64 -o selo
-chmod +x selo
-sudo mv selo /usr/local/bin/
+curl -fsSL https://raw.githubusercontent.com/C1-run/Selo/main/install.sh | bash
 ```
 
-### Build from Source
+You can also download an asset directly from
+[Releases](https://github.com/C1-run/Selo/releases). Each release ships:
+
+| Asset | Purpose |
+|---|---|
+| `selo-linux-amd64`, `selo-linux-arm64` | Linux binaries |
+| `selo-darwin-amd64`, `selo-darwin-arm64` | macOS binaries |
+| `checksums.txt` | Sorted SHA-256 of every binary |
+| `checksums.txt.sigstore.json` | Cosign keyless signature over `checksums.txt` |
+| `multiple.intoto.jsonl` | SLSA Build L3 provenance |
+
+Verify by hand with `cosign verify-blob` and `slsa-verifier` — see
+[SECURITY.md](../../SECURITY.md#verifying-a-release).
+
+### Go install
+
+```bash
+go install github.com/C1-run/selo/cmd/selo@latest
+```
+
+### Build from source
+
+Go **1.24 or newer** is required. Go < 1.24 omits the Mach-O `LC_UUID` load
+command from darwin binaries, and newer macOS `dyld` refuses to load them.
 
 ```bash
 git clone https://github.com/C1-run/selo.git
@@ -38,471 +51,102 @@ CGO_ENABLED=0 go build -ldflags="-s -w" -o selo ./cmd/selo/
 sudo mv selo /usr/local/bin/
 ```
 
-### Verify Installation
+Confirm the binary starts:
 
 ```bash
 selo --help
-selo status
 ```
 
----
+## Run in CI
 
-## Docker
-
-### Dockerfile
-
-```dockerfile
-FROM golang:1.21-alpine AS builder
-
-WORKDIR /app
-COPY go.mod go.sum ./
-RUN go mod download
-
-COPY . .
-RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o selo ./cmd/selo/
-
-FROM alpine:3.19
-
-RUN apk add --no-cache git
-
-WORKDIR /app
-COPY --from=builder /app/selo .
-COPY config/ ./config/
-
-ENTRYPOINT ["./selo"]
-```
-
-### Build Image
-
-```bash
-docker build -t selo:latest .
-```
-
-### Run Container
-
-```bash
-docker run -v /path/to/repo:/repo selo:latest run "fix the bug" --repo /repo
-```
-
-### Docker Compose
+The common deployment is a GitHub Actions workflow in your own repository.
+See [Use in CI](../../README.md#use-in-ci) for a complete example. The
+reusable workflow `.github/workflows/receipt-comment.yml` verifies a receipt,
+renders its decision card, and posts it as a sticky PR comment:
 
 ```yaml
-version: '3.8'
-
-services:
-  selo:
-    build: .
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - ./workspace:/workspace
-      - ./config:/app/config
-    environment:
-      - SELO_CONFIG=/app/config/selo.yaml
-    command: daemon
+jobs:
+  selo-receipt:
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: C1-run/Selo/.github/workflows/receipt-comment.yml@main
+    with:
+      receipt-path: runs/run-abc123/receipt.json
+      # pubkey: <fingerprint>     # optional: pin the signer in the card
+      # fail-on-invalid: true     # optional: fail the job when verify fails
 ```
 
----
+Store the base64 signing seed from `selo keys generate` as a repository secret
+(for example `SELO_SIGNING_KEY`) and export it in the job that runs
+`selo run`. Do not pass `--dev` in CI: an ephemeral key makes the receipt
+unattributable across runs.
 
-## Systemd Service
+Selo's own pull requests are dogfooded by
+`.github/workflows/receipt-dogfood.yml`, which builds the binary from the PR's
+source and runs a mock-mode task through the full pipeline.
 
-### Service File
+## Configuration
+
+Selo reads `config/selo.yaml` relative to the repository root by default; the
+global `--config <path>` flag points elsewhere. `selo init` writes a starter
+file. The full option reference is in
+[configuration/README.md](../configuration/README.md).
+
+Signing key resolution:
+
+- Default: `~/.selo/signing-key` (written by `selo keys generate`, mode 0600).
+- `SELO_SIGNER=keychain`: seed stored in the OS keychain (`selo keys store --keychain`).
+- `SELO_SIGNER=command`: an external program signs (`SELO_SIGNER_COMMAND`);
+  Selo holds no key. Third parties enforce this with
+  `selo verify --require-keysource=command --pubkey <fp>`.
+
+Containment is a Git worktree only. `containment.strategy: docker` or `local`
+is refused with an error rather than silently degraded; pair Selo with your
+own sandbox if you need container isolation.
+
+## Running the daemon (optional)
+
+`selo run` executes one task and exits. `selo daemon` processes tasks from the
+repository's queue (`queue/pending`) continuously; `--one-shot` processes one
+pending task and exits. Both take the global `--config` flag.
+
+```bash
+# Process queued tasks in the current repository
+selo daemon --config config/selo.yaml
+```
+
+There is no bundled systemd unit or container image. If you run the daemon
+under a process supervisor, point it at the repository:
 
 ```ini
 [Unit]
-Description=Selo Daemon
+Description=Selo task daemon
 After=network.target
 
 [Service]
 Type=simple
 User=selo
-Group=selo
-WorkingDirectory=/opt/selo
-ExecStart=/opt/selo/selo daemon --config /opt/selo/config/selo.yaml
-Restart=always
-RestartSec=10
-
-# Security
-NoNewPrivileges=true
-ProtectSystem=strict
-ProtectHome=true
-ReadWritePaths=/opt/selo/data
-
-# Environment
-Environment=SELO_CONFIG=/opt/selo/config/selo.yaml
+WorkingDirectory=/srv/your-repo
+ExecStart=/usr/local/bin/selo daemon --config /srv/your-repo/config/selo.yaml
+Restart=on-failure
 
 [Install]
 WantedBy=multi-user.target
 ```
 
-### Install
-
-```bash
-# Create user
-sudo useradd -r -s /bin/false selo
-
-# Create directories
-sudo mkdir -p /opt/selo/{config,data}
-sudo chown -R selo:selo /opt/selo
-
-# Copy binary and config
-sudo cp selo /opt/selo/
-sudo cp config/selo.yaml /opt/selo/config/
-
-# Install service
-sudo cp selo.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable selo
-sudo systemctl start selo
-```
-
-### Manage Service
-
-```bash
-# Status
-sudo systemctl status selo
-
-# Logs
-sudo journalctl -u selo -f
-
-# Restart
-sudo systemctl restart selo
-
-# Stop
-sudo systemctl stop selo
-```
-
----
-
-## CI/CD
-
-### GitHub Actions
-
-The project includes a CI pipeline in `.github/workflows/ci.yml`:
-
-```yaml
-name: CI
-
-on:
-  push:
-    branches: [main, develop]
-  pull_request:
-    branches: [main]
-
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        go-version: ['1.21', '1.22', '1.23']
-    
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: ${{ matrix.go-version }}
-      
-      - name: Download dependencies
-        run: go mod download
-      
-      - name: Vet
-        run: go vet ./...
-      
-      - name: Test
-        run: go test ./... -count=1 -timeout 300s -race
-      
-      - name: Build
-        run: go build -o selo ./cmd/selo/
-
-  lint:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.23'
-      - uses: golangci/golangci-lint-action@v6
-        with:
-          version: latest
-          args: --timeout=5m
-
-  security:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.23'
-      - uses: securego/gosec@master
-        with:
-          args: ./...
-```
-
-### Release Pipeline
-
-```yaml
-name: Release
-
-on:
-  push:
-    tags:
-      - 'v*'
-
-jobs:
-  release:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.23'
-      
-      - name: Build binaries
-        run: |
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o selo-linux-amd64 ./cmd/selo/
-          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -ldflags="-s -w" -o selo-darwin-arm64 ./cmd/selo/
-      
-      - name: Create Release
-        uses: softprops/action-gh-release@v1
-        with:
-          files: |
-            selo-linux-amd64
-            selo-darwin-arm64
-          generate_release_notes: true
-```
-
----
-
-## Production Configuration
-
-### Recommended Settings
-
-```yaml
-forge:
-  # Daemon
-  poll_interval_sec: 10
-  default_max_minutes: 60
-  default_max_rounds: 5
-  default_max_files: 20
-  default_max_patch_lines: 500
-  
-  # Notifications
-  notify: ntfy
-  notify_config:
-    mode: ntfy
-    ntfy_url: "https://ntfy.sh/your-alerts-topic"
-    timeout_seconds: 10
-  
-  # Security
-  forbidden_claims:
-    - PROFITABLE
-    - LIVE_READY
-    - MONEY_ENGINE
-    - DEPLOY_NOW
-    - SKIP_TESTS
-  
-  # Runner
-  runner:
-    mode: opencode
-    command: /usr/local/bin/opencode
-  
-  # OpenCode
-  opencode:
-    model: anthropic/claude-sonnet-4-5
-    agent: default
-    serve_timeout: 60
-    dangerously_skip_permissions: false
-    permission_allowlist:
-      - "/data/repos/**/*.go"
-      - "/data/repos/tests/**/*"
-```
-
-### Environment Variables
-
-```bash
-# Required
-export SELO_CONFIG=/etc/selo/config.yaml
-
-# Optional
-export SELO_OPENCODE_BIN=/usr/local/bin/opencode
-export SELO_DANGEROUSLY_SKIP_PERMISSIONS=false
-```
-
-### Directory Structure
-
-```
-/opt/selo/
-├── selo              # Binary
-├── config/
-│   └── config.yaml        # Configuration
-├── data/
-│   ├── .selo/
-│   │   ├── queue/
-│   │   ├── runs/
-│   │   ├── receipts/
-│   │   └── worktrees/
-│   └── repos/             # Repositories to process
-└── logs/
-    └── selo.log
-```
-
----
-
-## Monitoring
-
-### Health Check
-
-```bash
-selo status --json
-```
-
-```json
-{
-  "daemon": "running",
-  "pending": 0,
-  "running": 1,
-  "done": 42,
-  "failed": 2
-}
-```
-
-### Log Aggregation
-
-```bash
-# Systemd logs
-journalctl -u selo -f --output=json
-
-# Docker logs
-docker logs -f selo
-```
-
-### Metrics
-
-Selo exposes metrics via receipt analysis:
-
-```bash
-# Count verdicts
-cat runs/*/receipt.json | jq -r '.verdict' | sort | uniq -c
-
-# Average duration
-cat runs/*/receipt.json | jq -r '.duration_sec' | awk '{sum+=$1; count++} END {print sum/count}'
-
-# Success rate
-cat runs/*/receipt.json | jq -r '.gatechain_action' | sort | uniq -c
-```
-
----
-
-## Backup
-
-### What to Backup
-
-| Path | Contents |
-|------|----------|
-| `.selo/queue/` | Pending/running tasks |
-| `.selo/runs/` | Receipts and artifacts |
-| `.selo/receipts/` | Historical receipts |
-| `config/` | Configuration |
-
-### Backup Script
-
-```bash
-#!/bin/bash
-BACKUP_DIR="/backup/selo/$(date +%Y%m%d)"
-mkdir -p "$BACKUP_DIR"
-
-# Backup queue and receipts
-cp -r /data/selo/.selo/queue "$BACKUP_DIR/"
-cp -r /data/selo/.selo/runs "$BACKUP_DIR/"
-cp -r /data/selo/.selo/receipts "$BACKUP_DIR/"
-
-# Backup config
-cp -r /opt/selo/config "$BACKUP_DIR/"
-
-# Cleanup old backups (keep 30 days)
-find /backup/selo -mtime +30 -exec rm -rf {} +
-```
-
----
-
-## Troubleshooting
-
-### Common Issues
-
-| Issue | Cause | Solution |
-|-------|-------|----------|
-| `permission denied` | Wrong user/group | Check file permissions |
-| `queue locked` | Stale lock file | Remove `.selo/queue/running/*.lock` |
-| `worktree exists` | Previous crash | `git worktree prune` |
-| `opencode not found` | Missing binary | Set `SELO_OPENCODE_BIN` |
-| `model not available` | API key missing | Configure OpenCode API key |
-
-### Debug Mode
-
-```bash
-SELO_DEBUG=1 selo daemon --config config/selo.yaml
-```
-
-### Log Files
-
-```bash
-# Application logs
-tail -f /var/log/selo/selo.log
-
-# Systemd logs
-journalctl -u selo -f
-
-# Docker logs
-docker logs -f selo
-```
-
----
-
-## Security
-
-### Best Practices
-
-1. **Run as non-root user**
-   ```bash
-   sudo useradd -r -s /bin/false selo
-   ```
-
-2. **Enable permissions check**
-   ```yaml
-   dangerously_skip_permissions: false
-   ```
-
-3. **Use permission allowlist**
-   ```yaml
-   permission_allowlist:
-     - "/data/repos/**/*.go"
-   ```
-
-4. **Restrict network access**
-   - Block outbound except API endpoints
-   - Use firewall rules
-
-5. **Monitor logs**
-   - Set up alerts for failed tasks
-   - Review receipts regularly
-
-### Security Checklist
-
-- [ ] Running as non-root user
-- [ ] `dangerously_skip_permissions: false`
-- [ ] Permission allowlist configured
-- [ ] Forbidden claims configured
-- [ ] Notifications enabled
-- [ ] Logs monitored
-- [ ] Backups configured
-- [ ] Network restricted
-
----
-
-## References
-
-- [Architecture](../architecture/README.md) — System design
-- [Configuration](../configuration/README.md) — Config options
-- [Development](../development/README.md) — Contributing guide
+Runtime state lives inside the repository and is gitignored: `runs/` (per-run
+receipts, logs, diffs), `receipts/`, `queue/`, `worktrees/`, and `.selo/`
+(lock files). Back up `runs/` and `receipts/` if you need the audit history;
+the worktrees are disposable.
+
+## Security notes
+
+- Every task runs in a throwaway Git worktree; your checkout is never touched.
+- The default `~/.selo/signing-key` is readable by any process running as the
+  same OS user. For enforceable separation between the agent and the signer,
+  use `SELO_SIGNER=command` with a non-extractable key and verify with
+  `--require-keysource=command --pubkey`.
+- Receipts prove what was checked and what the audit found; they are not a
+  security certification. See [SECURITY.md](../../SECURITY.md) for the threat
+  model.

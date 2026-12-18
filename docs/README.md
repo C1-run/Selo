@@ -22,7 +22,7 @@ Complete documentation for developers contributing to or extending Selo.
 |----------|-------------|
 | [Demo](demo.md) | Step-by-step walkthrough |
 | [White Paper](white-paper.md) | Problem/solution overview |
-| [Landing Page](index.html) | Project website |
+| [Landing Page](https://selo.c1.run) | Project website (source in [`landing/`](../landing/)) |
 
 ---
 
@@ -136,7 +136,7 @@ diff is exactly what changed there. `docker` and `local` strategies existed in
 early versions but were never load-bearing — Selo refuses to start with any
 `containment.strategy` other than `worktree`. Sandboxed or network-isolated
 execution is a hard problem Selo does not claim to solve (see
-[SECURITY.md](SECURITY.md)).
+[SECURITY.md](../SECURITY.md)).
 
 ---
 

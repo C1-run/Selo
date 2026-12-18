@@ -6,9 +6,8 @@ Guide for developers contributing to Selo.
 
 | Tool | Version | Purpose |
 |------|---------|---------|
-| Go | 1.21+ | Build and test |
+| Go | 1.24+ | Build and test (Go < 1.24 produces darwin binaries that newer macOS refuses to load) |
 | Git | 2.30+ | Version control |
-| Docker | 20.10+ | Optional: container containment |
 | OpenCode | 1.15+ | Optional: real AI execution |
 
 ## Setup
@@ -371,7 +370,7 @@ What actually happens.
 ## Environment
 
 - OS: macOS 14.0
-- Go: 1.21
+- Go: 1.24
 - Selo: latest
 
 ## Logs

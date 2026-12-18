@@ -1,6 +1,6 @@
 # Contributing to Selo
 
-Selo is a v0.1 alpha. Contributions are welcome, with one standing priority:
+Selo is a v0.7 open-source project. Contributions are welcome, with one standing priority:
 **correctness and honesty of claims come before feature count.** A smaller
 project that does exactly what it says is more useful to us than a larger one
 that overstates itself. If a change would make a README or doc sentence more
@@ -14,13 +14,21 @@ For the development guide with deeper notes on structure and testing, see
 
 | Tool | Version | Purpose |
 |------|---------|---------|
-| Go | 1.21+ | Build and test |
+| Go | 1.24+ | Build and test (hard requirement — see below) |
 | git | any recent version | Worktrees, anchoring receipts |
-| Node.js | only if working on `.opencode/` | OpenCode plugin |
+| Node.js | 20+ | OpenCode plugin (`.opencode/`), landing site tests |
+| Zig | 0.17.x | Optional: `tools/selo-site` (WASM verifier kernel + static server) |
 
-The module declares `go 1.21` (see `go.mod`) and CI pins `1.21`. The OpenCode
-plugin under `.opencode/` is TypeScript and needs Node.js; nothing else in the
-repository does.
+The module declares `go 1.24` (see `go.mod`) and CI pins `1.24.x` on both
+macOS and Linux. This is a hard requirement, not a preference: Go < 1.24 omits
+the `LC_UUID` load command from darwin binaries, and newer macOS `dyld` aborts
+on load.
+
+The OpenCode plugin under `.opencode/` is TypeScript. The landing site
+(`landing/`) needs no build step for its HTML/CSS/JS; the Zig tooling under
+`tools/selo-site/` builds `landing/verify.wasm` and a local static server, and
+its Playwright suites need Node.js and Playwright (`PLAYWRIGHT_PATH` if it is
+not resolvable from the repository).
 
 ## Build and test
 
@@ -39,12 +47,26 @@ Notes:
   variable. When you run it outside CI, set it yourself, e.g.
   `SELO_HOME=$(pwd) go test ./cmd/selo/ -count=1`.
 - `go test ./... -count=1` runs everything if you want a single command.
+- `make check` runs build + vet + gofmt check + the full test suite, matching CI.
+
+### Landing site and Zig tooling
+
+```bash
+# Zig unit tests (server helpers + Ed25519/SHA-256 kernel vectors)
+cd tools/selo-site && zig build test
+
+# Full end-to-end run: Zig tests, release build, local server, Playwright suites
+tools/selo-site/test/run.sh
+```
+
+`run.sh` serves `landing/` on a local port and also mounts the gitignored
+`.internal-docs/audit-site/` preview pages at `/internal` when present. Set
+`PORT`, `PLAYWRIGHT_PATH`, or `CHROME_PATH` if the defaults do not fit.
 
 ## Go style
 
-- Run `go fmt ./...`. The tree is **not** currently gofmt-clean everywhere, so
-  only format the files you touch. Do not reformat unrelated files in the same
-  change; it buries the real diff.
+- Run `go fmt ./...`. The tree is gofmt-clean and CI fails on any unformatted
+  file (`gofmt -l $(git ls-files '*.go')`), so format before you push.
 - Use **table-driven tests** with subtests (`t.Run`) for multiple cases. Use
   `t.TempDir()` for scratch directories.
 - Run `go test -race` where concurrency is involved.

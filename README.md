@@ -11,10 +11,9 @@
 [![CI](https://github.com/C1-run/Selo/actions/workflows/ci.yml/badge.svg)](https://github.com/C1-run/Selo/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/C1-run/Selo)](https://github.com/C1-run/Selo/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
-[![Go Reference](https://pkg.go.dev/badge/github.com/C1-run/selo.svg)](https://pkg.go.dev/github.com/C1-run/selo)
 [![Go Report Card](https://goreportcard.com/badge/github.com/C1-run/selo)](https://goreportcard.com/report/github.com/C1-run/selo)
 
-[Changelog](CHANGELOG.md) · [Honest limits](#honest-limits-read-before-adopting) · [How it differs](#how-selo-differs-from-sigstore-slsa-and-code-review) · [Contributing](CONTRIBUTING.md) · [selo.c1.run](https://selo.c1.run)
+[Changelog](CHANGELOG.md) · [Verifier](https://selo.c1.run/verify.html) · [Policy generator](https://selo.c1.run/policy.html) · [Honest limits](#honest-limits-read-before-adopting) · [How it differs](#how-selo-differs-from-sigstore-slsa-and-code-review) · [Contributing](CONTRIBUTING.md) · [selo.c1.run](https://selo.c1.run)
 
 ## See it in 10 seconds (no repo, no account, no API key)
 
@@ -29,6 +28,12 @@ selo selftest
 
 You'll see four violations caught, four receipts written, and `selo verify` confirming
 each one's signature. No setup required — this is Selo's guarantee about itself.
+
+**No install?** Verify the public sample receipt in your browser at
+[selo.c1.run/verify.html](https://selo.c1.run/verify.html) — the Ed25519 check runs
+locally (Zig-compiled WebAssembly kernel, Web Crypto fallback), nothing is uploaded.
+Generate a starter `config/selo.yaml`, task, and CI workflow at
+[selo.c1.run/policy.html](https://selo.c1.run/policy.html).
 
 ## What it does
 
@@ -418,7 +423,7 @@ mock-mode task through the pipeline and posts the resulting card (see
 
 ```
 selo/
-├── cmd/selo/          # CLI commands (Cobra)
+├── cmd/selo/               # CLI commands (Cobra)
 ├── internal/
 │   ├── containment/        # Unified isolation interface
 │   ├── mcpserver/          # MCP stdio server (selo mcp serve)
@@ -426,6 +431,11 @@ selo/
 │   ├── pipeline/           # Safety checks
 │   ├── receipt/            # Cryptographic receipts
 │   └── ...
+├── landing/                # Static site (selo.c1.run): verifier, policy generator, solutions
+├── tools/selo-site/        # Zig static server + WASM Ed25519 kernel + Playwright suites
+├── pilot/                  # Early-access pilot materials
+├── samples/                # Example configs, tasks, and receipts
+├── docs/                   # Architecture, API, configuration, ADRs, release notes
 ├── .opencode/              # OpenCode plugin
 └── .agents/skills/selo/    # ZCode skill
 ```
@@ -444,6 +454,9 @@ independently. No accuracy claims until there is a dataset. See
 make check    # build + vet + gofmt-check + full test suite
 make test     # SELO_HOME=$PWD go test ./... -count=1
 make build    # go build -o selo ./cmd/selo/
+
+# Landing site + Zig tooling (needs Zig 0.17.x and Node.js/Playwright)
+tools/selo-site/test/run.sh   # Zig unit tests, release build, Playwright suites
 ```
 
 ## Uninstall / cleanup

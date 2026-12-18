@@ -6,6 +6,55 @@ for an early project — breaking config or receipt-schema changes bump the mino
 
 ## [Unreleased]
 
+### Added
+
+- **Landing site: in-browser receipt verifier and starter policy generator.**
+  `landing/` is now a multi-page static site: `verify.html` verifies a receipt
+  against a pinned key (reporting `PINNED`, `UNPINNED`, `KEY MISMATCH`, or
+  `INVALID`), with a real signed `SUCCESS_WITH_RECEIPT` sample fixture alongside
+  the public `FAILED_SAFETY` fixture; `policy.html` generates a starter
+  `config/selo.yaml`, task, and GitHub Actions workflow with shareable URL state
+  and ZIP export; `solutions.html` covers five workflows; `vault.html` and
+  `directory.html` are labelled concept previews. Verification runs locally in a
+  Zig-compiled WebAssembly Ed25519 kernel with a Web Crypto fallback.
+- **`tools/selo-site`.** Zig 0.17 static server for the site (security headers
+  with CSP, clean URLs, custom 404, `--mount` for local previews) and the WASM
+  kernel, with RFC 8032 / NIST SHA-256 vector tests and Playwright smoke suites
+  (`tools/selo-site/test/run.sh`).
+
+### Fixed
+
+- **A run with no diff could fail the safety scan on pre-existing content.**
+  `ForbiddenClaimsCheck` and `SecretScanCheck` passed an empty changed-file list
+  to the diff-scoped scanners, which fall back to scanning the whole worktree; a
+  mock-mode run on this repository was rejected with `FAILED_SAFETY` for
+  `PRODUCTION_READY` strings in `CHANGELOG.md` and `cmd/selo/cmd_init.go` that no
+  agent wrote. An empty diff now scans nothing. Regression tests cover both
+  scans and confirm a real changed file is still caught.
+- **Runner stderr/stdout are persisted to the run directory on every exit.**
+  Both runner paths now write `runner-stderr.txt` / `runner-stdout.txt` next to
+  the receipt instead of losing output when a run fails early.
+- **`selo_scan_path` guards against the 16 MiB MCP transport limit.** Directories
+  with more than 500 files are refused with a pointer to `selo_check_diff`, and
+  hit lists are capped at 200 entries with a truncation note.
+- **Receipts no longer claim the discovered binary ran when it did not.** When
+  the executed command differs from the discovered OpenCode binary,
+  `runner_binary_kind` / `runner_binary_verified` are cleared instead of
+  recording OpenCode for a run that never invoked it.
+- **CI format check.** `internal/mcpserver/server_test.go` is gofmt-clean again.
+
+### Docs
+
+- `go.mod` now declares `go 1.24` (was `1.21`), matching CI's hard requirement:
+  Go < 1.24 omits `LC_UUID` from darwin binaries and newer macOS refuses to load
+  them. CONTRIBUTING, `docs/development`, and `docs/deployment` were updated to
+  match; the deployment guide no longer documents non-existent `SELO_CONFIG`,
+  Docker, or Kubernetes setups.
+- Fixed broken relative links in `docs/README.md` and `docs/user-guide/README.md`.
+- README: removed the Go Reference badge (pkg.go.dev returns 404), linked the
+  browser verifier and policy generator, and updated the architecture tree.
+- `docs/social-preview.png` refreshed to the current 1280×640 card.
+
 ## [0.7.2] — 2026-11-14
 
 ### Fixed

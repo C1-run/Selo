@@ -1,6 +1,6 @@
 module github.com/C1-run/selo
 
-go 1.21
+go 1.24
 
 require (
 	github.com/digitorus/timestamp v0.0.0-20250524132541-c45532741eea

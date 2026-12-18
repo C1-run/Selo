@@ -446,7 +446,7 @@ journalctl -u selo -f
 
 ## Next Steps
 
-- [Configuration Reference](configuration/README.md) — All config options
-- [Architecture](architecture/README.md) — System design
-- [Plugin Development](plugins/README.md) — Extend Selo
-- [Deployment](deployment/README.md) — Production setup
+- [Configuration Reference](../configuration/README.md) — All config options
+- [Architecture](../architecture/README.md) — System design
+- [Plugin Development](../plugins/README.md) — Extend Selo
+- [Deployment](../deployment/README.md) — Production setup

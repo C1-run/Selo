@@ -108,6 +108,14 @@ type ForbiddenClaimsCheck struct{}
 
 func (ForbiddenClaimsCheck) Name() string { return CheckForbiddenClaims }
 func (ForbiddenClaimsCheck) Run(ctx *CheckContext) *CheckResult {
+	// An empty diff means the agent changed nothing. The diff-scoped scanner
+	// falls back to a full worktree scan when given no changed files, which
+	// would flag pre-existing content the agent never wrote (for example a
+	// repository's own CHANGELOG or its default forbidden-claims list). A
+	// no-change run has nothing to scan.
+	if strings.TrimSpace(ctx.Diff) == "" {
+		return nil
+	}
 	hits, _ := runner.RunForbiddenClaimsScanDiffScoped(ctx.WorktreePath, ctx.ForbiddenClaims, ctx.ChangedFiles)
 	if len(hits) > 0 {
 		return &CheckResult{Hits: hits}
@@ -120,6 +128,12 @@ type SecretScanCheck struct{}
 
 func (SecretScanCheck) Name() string { return CheckSecretScan }
 func (SecretScanCheck) Run(ctx *CheckContext) *CheckResult {
+	// Same reasoning as ForbiddenClaimsCheck: with no diff there is nothing
+	// the agent could have leaked, and a full worktree scan would report
+	// pre-existing fixtures (tests, docs) as if the agent wrote them.
+	if strings.TrimSpace(ctx.Diff) == "" {
+		return nil
+	}
 	hits, _ := runner.RunSecretScanDiffScoped(ctx.WorktreePath, ctx.ChangedFiles)
 	if len(hits) > 0 {
 		return &CheckResult{Hits: hits}
