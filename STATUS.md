@@ -36,13 +36,14 @@ Kill gate at day 90: three external teams with written compliance willingness. T
 - **Verification and receipt-query API** — selo verify serve exposes POST /verify, GET /receipts and GET /receipts/{id} on loopback by default, with bearer auth off-loopback, an explicit CORS allowlist and a 1 MiB body cap. Self-hosted; no public endpoint is operated. Evidence: `cmd/selo/cmd_verify_serve.go`, `cmd/selo/cmd_verify_serve_test.go`
 - **SCITT Signed Statement profile** — selo receipt scitt exports a receipt as an RFC 9943 COSE_Sign1 Signed Statement; selo receipt scitt-verify checks the COSE signature, CWT claims and inner receipt. The profile explicitly does not claim a Transparency Service Receipt or an IETF Agent Record standard. Evidence: `internal/scitt/statement.go`, `cmd/selo/cmd_scitt.go`, `docs/scitt-profile.md`
 - **Crypto review pack (prepared, not audited)** — Deterministic Go-generated RFC 8032 and SHA-256 vectors are cross-checked against the Zig WASM kernel in Playwright. Scope, threat model, claims, non-claims and a reviewer checklist are published. An external audit has not been obtained. Evidence: `docs/crypto-review/README.md`, `tools/selo-site/test/crypto-vectors.json`, `tools/selo-site/test/crypto.test.mjs`
+- **Rebuilt site deployed** — The landing/ site is live at selo.c1.run on Cloudflare Pages (production branch main), including the browser verifier, transparency board, and v0.10.0 version label. Evidence: `landing/index.html`, `landing/transparency.html`
 
 ## Not built
 
 | Priority | Item | Detail |
 | --- | --- | --- |
-| P1 | Deploy the new site | selo.c1.run still serves the old single-page site. landing/ changes are not live yet (Cloudflare, owner). |
 | P2 | Public hosted verify endpoint | selo verify serve ships as a self-hostable, loopback-by-default server. No public endpoint is operated by the project; hosting, TLS and abuse controls remain owner-gated. |
+| P2 | Upload refreshed GitHub social preview | docs/social-preview.png is updated in the repo but GitHub's social preview is set only through the repository Settings web UI. There is no REST or GraphQL API for it; it needs a signed-in browser session. |
 | P2 | Shared queryable receipt log | The query API reads a local archive. There is no shared append-only log or cross-organization receipt index. |
 | P2 | SCITT Transparency Service registration | Signed Statement export ships. There is no VDS, no registration, and no SCITT Receipt with an inclusion proof in unprotected header 394. |
 | P3 | External cryptographic review | The review pack and cross-language vectors are published. No third party has audited the Zig WASM verifier or the Web Crypto fallback. |

@@ -189,22 +189,33 @@
         "tools/selo-site/test/crypto-vectors.json",
         "tools/selo-site/test/crypto.test.mjs"
       ]
+    },
+    {
+      "id": "deploy",
+      "title": "Rebuilt site deployed",
+      "detail": "The landing/ site is live at selo.c1.run on Cloudflare Pages (production branch main), including the browser verifier, transparency board, and v0.10.0 version label.",
+      "evidence": [
+        "landing/index.html",
+        "landing/transparency.html"
+      ]
     }
   ],
   "not_built": [
-    {
-      "id": "deploy",
-      "priority": "P1",
-      "title": "Deploy the new site",
-      "detail": "selo.c1.run still serves the old single-page site. landing/ changes are not live yet (Cloudflare, owner).",
-      "evidence": []
-    },
     {
       "id": "hosted-verify",
       "priority": "P2",
       "title": "Public hosted verify endpoint",
       "detail": "selo verify serve ships as a self-hostable, loopback-by-default server. No public endpoint is operated by the project; hosting, TLS and abuse controls remain owner-gated.",
       "evidence": []
+    },
+    {
+      "id": "github-social-preview",
+      "priority": "P2",
+      "title": "Upload refreshed GitHub social preview",
+      "detail": "docs/social-preview.png is updated in the repo but GitHub's social preview is set only through the repository Settings web UI. There is no REST or GraphQL API for it; it needs a signed-in browser session.",
+      "evidence": [
+        "docs/social-preview.png"
+      ]
     },
     {
       "id": "hosted-query-log",
