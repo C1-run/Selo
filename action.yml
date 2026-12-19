@@ -1,0 +1,175 @@
+name: Selo CI witness
+description: Verify a Selo receipt in a trusted CI job and cosign-sign an in-toto witness statement with the GitHub OIDC identity
+
+# Selo CI witness (ADR-008 Phase 3, "only in CI sign").
+#
+# THIS IS A WITNESS, NOT A RE-SIGNING OF THE RECEIPT.
+# The agent's receipt keeps its own Ed25519 signature. This action adds a
+# second, independently verifiable statement: a trusted CI job re-verified the
+# receipt, pinned the agent key out of band, recomputed the audited diff from
+# git object data (no PR code is checked out or executed), and cosign keyless
+# signed the result with the workflow's OIDC identity.
+#
+# TRUST BOUNDARY — read before enabling:
+#   * Run this from `workflow_run` on the default branch, triggered by an
+#     untrusted `pull_request` workflow that only UPLOADS artifacts.
+#   * Never `actions/checkout` the untrusted PR ref here. The receipt is
+#     downloaded as an artifact; the diff is read from git objects after
+#     fetching the two SHAs. No PR code is executed.
+#   * `id-token: write` is granted only to this trusted job. A forked PR must
+#     not be able to trigger a workflow with secrets or the OIDC token.
+#   * Verifiers MUST pin both identities: --pubkey (agent) and cosign's
+#     --certificate-identity-regexp / --certificate-oidc-issuer (CI).
+#   * Cosign is installed from a pinned digest. Do not replace this with
+#     sigstore/cosign-installer@v3: it cannot install cosign v3.x and will 404.
+
+inputs:
+  receipt-path:
+    description: Path to the downloaded receipt.json from the untrusted run
+    required: true
+  base-sha:
+    description: Base commit SHA that the agent started from
+    required: true
+  head-sha:
+    description: Head commit SHA containing the audited change
+    required: true
+  pubkey:
+    description: Pinned agent public key (path, 64-char hex fingerprint, or inline base64)
+    required: true
+  repo-path:
+    description: Repository path containing the base and head git objects
+    required: false
+    default: "."
+  selo-ref:
+    description: Selo ref to build the witness verifier from (pin to a tag in production)
+    required: false
+    default: main
+  identity-regexp:
+    description: Cosign certificate identity regexp verifiers must pin (recorded in the output summary)
+    required: false
+    default: ""
+  oidc-issuer:
+    description: Expected OIDC issuer
+    required: false
+    default: https://token.actions.githubusercontent.com
+  artifact-name:
+    description: Artifact name for the witness statement and bundle
+    required: false
+    default: selo-ci-witness
+
+outputs:
+  statement-path:
+    description: Path to the unsigned in-toto statement
+    value: ${{ steps.witness.outputs.statement-path }}
+  bundle-path:
+    description: Path to the cosign Sigstore bundle
+    value: ${{ steps.sign.outputs.bundle-path }}
+
+runs:
+  using: composite
+  steps:
+    - name: Checkout Selo verifier source
+      uses: actions/checkout@v4
+      with:
+        repository: C1-run/Selo
+        ref: ${{ inputs.selo-ref }}
+        path: _selo-witness-src
+        persist-credentials: false
+
+    - uses: actions/setup-go@v5
+      with:
+        go-version: "1.24.x"
+
+    - name: Build selo
+      shell: bash
+      working-directory: _selo-witness-src
+      run: go build -o "$RUNNER_TEMP/selo" ./cmd/selo
+
+    - name: Install cosign (pinned digest)
+      shell: bash
+      env:
+        COSIGN_VERSION: v3.1.2
+        COSIGN_SHA256: f7622ed3cf22e55e1ae6377c080979ff77a22da9981c11df222a2e444991e7cf
+      run: |
+        set -euo pipefail
+        curl -fsSL --retry 3 --retry-all-errors --retry-delay 2 -o "$RUNNER_TEMP/cosign" \
+          "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
+        echo "${COSIGN_SHA256}  ${RUNNER_TEMP}/cosign" | sha256sum -c -
+        chmod +x "$RUNNER_TEMP/cosign"
+        "$RUNNER_TEMP/cosign" version
+
+    - name: Verify receipt and emit in-toto witness statement
+      id: witness
+      shell: bash
+      env:
+        RECEIPT: ${{ inputs.receipt-path }}
+        PUBKEY: ${{ inputs.pubkey }}
+        BASE: ${{ inputs.base-sha }}
+        HEAD: ${{ inputs.head-sha }}
+        REPO: ${{ inputs.repo-path }}
+      run: |
+        set -euo pipefail
+        "$RUNNER_TEMP/selo" receipt witness "$RECEIPT" \
+          --repo "$REPO" --base "$BASE" --head "$HEAD" --pubkey "$PUBKEY" \
+          --out witness.statement.json
+        echo "statement-path=witness.statement.json" >> "$GITHUB_OUTPUT"
+
+    - name: Sign the witness statement with the workflow OIDC identity
+      id: sign
+      shell: bash
+      run: |
+        set -euo pipefail
+        "$RUNNER_TEMP/cosign" sign-blob --yes \
+          --bundle witness.statement.json.sigstore.json \
+          witness.statement.json
+        echo "bundle-path=witness.statement.json.sigstore.json" >> "$GITHUB_OUTPUT"
+
+    - name: Verify the cosign bundle in place
+      shell: bash
+      env:
+        IDENTITY_REGEXP: ${{ inputs.identity-regexp }}
+        OIDC_ISSUER: ${{ inputs.oidc-issuer }}
+      run: |
+        set -euo pipefail
+        if [ -z "$IDENTITY_REGEXP" ]; then
+          echo "::warning::identity-regexp not set: downstream verifiers must pin the CI identity themselves"
+          exit 0
+        fi
+        "$RUNNER_TEMP/cosign" verify-blob \
+          --bundle witness.statement.json.sigstore.json \
+          --certificate-identity-regexp "$IDENTITY_REGEXP" \
+          --certificate-oidc-issuer "$OIDC_ISSUER" \
+          witness.statement.json
+
+    - name: Append verification instructions to the job summary
+      shell: bash
+      env:
+        IDENTITY_REGEXP: ${{ inputs.identity-regexp }}
+        OIDC_ISSUER: ${{ inputs.oidc-issuer }}
+      run: |
+        {
+          echo "## Selo CI witness"
+          echo
+          echo "The receipt was re-verified in a trusted job; the diff was recomputed from git objects."
+          echo "No PR code was checked out or executed."
+          echo
+          echo 'Verify both signatures:'
+          echo '```bash'
+          echo "selo verify --pubkey <agent-pubkey> <receipt.json>"
+          if [ -n "$IDENTITY_REGEXP" ]; then
+            echo "cosign verify-blob --bundle witness.statement.json.sigstore.json \\"
+            echo "  --certificate-identity-regexp '${IDENTITY_REGEXP}' \\"
+            echo "  --certificate-oidc-issuer '${OIDC_ISSUER}' witness.statement.json"
+          fi
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Upload witness artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: |
+          witness.statement.json
+          witness.statement.json.sigstore.json
+        retention-days: 30
+        if-no-files-found: error

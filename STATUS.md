@@ -3,7 +3,7 @@
 > Generated from `landing/status.json` by `tools/selo-site/gen-status.mjs`.
 > Do not edit by hand: edit the JSON, then run `node tools/selo-site/gen-status.mjs`.
 
-Updated: 2026-12-19 · Version: v0.8.1 · Stage: pre-PMF: design-partner search
+Updated: 2026-12-19 · Version: v0.8.2 · Stage: pre-PMF: design-partner search
 
 Selo is a signing layer for what AI coding agents do: policy checks before a change is accepted, and a signed receipt anyone can verify offline afterwards. This page lists what ships, what does not exist yet, what the security claims actually guarantee, and what is urgent.
 
@@ -30,12 +30,12 @@ Kill gate at day 90: three external teams with written compliance willingness. T
 - **CI on every push** — Go tests on ubuntu and macOS, plus a site job running Zig unit tests and the Playwright suites against the real server. Evidence: `.github/workflows/ci.yml`, `tools/selo-site/test/public.test.mjs`, `tools/selo-site/test/internal.test.mjs`
 - **MCP over HTTP/SSE** — selo mcp serve-http: JSON-RPC POST and SSE stream on loopback by default; bearer token required off-loopback, explicit CORS allowlist, 1 MiB body cap. Evidence: `internal/mcpserver/sse.go`, `cmd/selo/cmd_mcp.go`, `cmd/selo/cmd_mcp_test.go`
 - **One-command YOLO wrapper** — selo yolo runs Claude Code, Codex, or OpenCode with permission prompts disabled inside selo run's worktree; file signer refused unless explicitly acknowledged. Evidence: `cmd/selo/cmd_yolo.go`, `cmd/selo/cmd_yolo_test.go`, `internal/runner/runner.go`
+- **CI-witness signer** — selo receipt witness re-verifies the receipt and recomputes the diff from git; action.yml + workflow_run cosign-sign the statement with the workflow OIDC identity. Evidence: `cmd/selo/cmd_witness.go`, `action.yml`, `.github/workflows/ci-witness.yml`
 
 ## Not built
 
 | Priority | Item | Detail |
 | --- | --- | --- |
-| P0 | CI-witness signer | action.yml plus GitHub OIDC / cosign: the receipt is signed by the CI job, not the agent host. Without it, every receipt is signed on the same machine the agent ran on. |
 | P0 | Default signer outside the agent's reach | The file backend keeps ~/.selo/signing-key on the agent host; keychain/command exist but are opt-in. Make an external signer the default so a YOLO receipt is not merely self-attested. |
 | P1 | Key rotation, multi-key trust, revocation | Today there is one key under ~/.selo or one SELO_SIGNER_COMMAND. No rotation, no revocation list. |
 | P1 | Deploy the new site | selo.c1.run still serves the old single-page site. landing/ changes are not live yet (Cloudflare, owner). |

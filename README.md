@@ -120,6 +120,11 @@ selo yolo "add a health endpoint" --agent codex --allow-file-signer
 selo yolo "refactor X" --agent opencode --dry-run
 ```
 
+Need a signature the agent could not have produced? `docs/ci-witness/README.md`
+wires a trusted `workflow_run` job that re-verifies the receipt, recomputes the
+diff from git, and cosign-signs an in-toto witness with the workflow's OIDC
+identity. The agent's receipt is unchanged; verifiers pin both identities.
+
 Be honest about what this is: the agent has your user's privileges and Selo
 does **not** provide an OS sandbox — containment is a git worktree. With the
 default `file` signer the agent can read `~/.selo/signing-key`, so the receipt

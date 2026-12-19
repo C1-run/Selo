@@ -1,0 +1,75 @@
+name: selo CI witness
+
+# Trusted half of the CI-witness pair. The untrusted `pull_request` workflow
+# (see docs/ci-witness/README.md) only builds selo, runs the agent, and uploads
+# a receipt artifact. This workflow runs on the DEFAULT BRANCH as a
+# `workflow_run`, so it holds secrets and the OIDC token — and it never checks
+# out or executes PR code. The audited diff is read from git objects only.
+#
+# Requirements on the caller repository:
+#   * a workflow with `name: selo agent receipt` that uploads an artifact named
+#     `selo-receipt` containing `receipt.json` and `meta.json` (base_sha, head_sha)
+#   * a branch protection rule requiring this check before merge
+#
+# Permissions are intentionally minimal:
+#   actions: read    — download the artifact from the triggering run
+#   contents: read   — fetch the base/head git objects
+#   id-token: write  — cosign keyless OIDC signing
+
+on:
+  workflow_run:
+    workflows: ["selo agent receipt"]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+  id-token: write
+
+jobs:
+  witness:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the receipt artifact from the untrusted run
+        uses: actions/download-artifact@v4
+        with:
+          name: selo-receipt
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: _selo-incoming
+
+      - name: Read audited commit SHAs
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f _selo-incoming/meta.json
+          echo "base=$(python3 -c 'import json;print(json.load(open("_selo-incoming/meta.json"))["base_sha"])')" >> "$GITHUB_OUTPUT"
+          echo "head=$(python3 -c 'import json;print(json.load(open("_selo-incoming/meta.json"))["head_sha"])')" >> "$GITHUB_OUTPUT"
+          test -f _selo-incoming/receipt.json
+
+      - name: Fetch the audited git objects (never check out PR code)
+        shell: bash
+        env:
+          BASE: ${{ steps.meta.outputs.base }}
+          HEAD: ${{ steps.meta.outputs.head }}
+        run: |
+          set -euo pipefail
+          git init -q _selo-objects
+          git -C _selo-objects remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C _selo-objects fetch -q --no-tags origin "$BASE" "$HEAD"
+
+      - uses: C1-run/Selo@v0.8.2
+        with:
+          receipt-path: _selo-incoming/receipt.json
+          base-sha: ${{ steps.meta.outputs.base }}
+          head-sha: ${{ steps.meta.outputs.head }}
+          pubkey: ${{ vars.SELO_AGENT_PUBKEY }}
+          repo-path: _selo-objects
+          selo-ref: v0.8.2
+          identity-regexp: '^https://github.com/${{ github.repository_owner }}/\.github/workflows/ci-witness\.yml@refs/heads/main$'
+          oidc-issuer: https://token.actions.githubusercontent.com
+          artifact-name: selo-ci-witness

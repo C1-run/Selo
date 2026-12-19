@@ -1,6 +1,6 @@
 {
   "updated": "2026-12-19",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "stage": "pre-PMF: design-partner search",
   "summary": "Selo is a signing layer for what AI coding agents do: policy checks before a change is accepted, and a signed receipt anyone can verify offline afterwards. This page lists what ships, what does not exist yet, what the security claims actually guarantee, and what is urgent.",
   "demand": {
@@ -130,16 +130,19 @@
         "cmd/selo/cmd_yolo_test.go",
         "internal/runner/runner.go"
       ]
+    },
+    {
+      "id": "ci-witness",
+      "title": "CI-witness signer",
+      "detail": "selo receipt witness re-verifies the receipt and recomputes the diff from git; action.yml + workflow_run cosign-sign the statement with the workflow OIDC identity.",
+      "evidence": [
+        "cmd/selo/cmd_witness.go",
+        "action.yml",
+        ".github/workflows/ci-witness.yml"
+      ]
     }
   ],
   "not_built": [
-    {
-      "id": "ci-witness",
-      "priority": "P0",
-      "title": "CI-witness signer",
-      "detail": "action.yml plus GitHub OIDC / cosign: the receipt is signed by the CI job, not the agent host. Without it, every receipt is signed on the same machine the agent ran on.",
-      "evidence": []
-    },
     {
       "id": "signer-isolation-default",
       "priority": "P0",

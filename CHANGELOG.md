@@ -6,6 +6,22 @@ for an early project — breaking config or receipt-schema changes bump the mino
 
 ## [Unreleased]
 
+## [0.8.2] — 2026-12-19
+
+### Added
+
+- **CI-witness signer: a second, independently verifiable signature over a
+  receipt.** `selo receipt witness <receipt> --pubkey <key> --repo <git-dir>
+  --base <sha> --head <sha>` re-verifies the receipt's Ed25519 signature under
+  a pinned key, recomputes `sha256(git diff <base> <head> --no-color)` and
+  compares it to the receipt's `diff_hash`, checks `base_commit`, and emits an
+  in-toto statement for cosign to sign. Only git objects are read — no code
+  from the audited change is executed. The root `action.yml` and
+  `.github/workflows/ci-witness.yml` wire it into a `workflow_run` on the
+  default branch, with `id-token: write` isolated from the untrusted PR job.
+  See `docs/ci-witness/README.md` for the trust boundary and verification
+  commands. The witness is additive: the agent's receipt is unchanged.
+
 ## [0.8.1] — 2026-12-19
 
 ### Added

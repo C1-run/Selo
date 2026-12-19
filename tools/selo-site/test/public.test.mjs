@@ -155,7 +155,7 @@ await t.step("status.json matches the release and every claim has real evidence"
   t.check("every shipped item has evidence and every path exists", status.shipped.length >= 6 && missingShipped.length === 0, missingShipped.join(","));
   const badPrio = status.not_built.filter((it) => !["P0", "P1", "P2", "P3"].includes(it.priority)).map((it) => it.id);
   t.check("every not-built item carries P0-P3", status.not_built.length >= 5 && badPrio.length === 0, badPrio.join(","));
-  t.check("at least two P0 gaps are listed", status.not_built.filter((it) => it.priority === "P0").length >= 2, "");
+  t.check("the remaining P0 gap is signer isolation", status.not_built.filter((it) => it.priority === "P0").length === 1 && status.not_built.some((it) => it.priority === "P0" && it.id === "signer-isolation-default"), "");
   const secPaths = [...status.security.holds, ...status.security.conditional].flatMap((c) => c.evidence);
   const missingSec = secPaths.filter((p) => !existsSync(join(repoRoot, p)));
   t.check("security claims point at existing files", secPaths.length >= 4 && missingSec.length === 0, missingSec.join(","));
