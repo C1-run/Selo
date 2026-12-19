@@ -1,0 +1,183 @@
+{
+  "updated": "2026-12-19",
+  "version": "0.8.0",
+  "stage": "pre-PMF: design-partner search",
+  "summary": "Selo is a signing layer for what AI coding agents do: policy checks before a change is accepted, and a signed receipt anyone can verify offline afterwards. This page lists what ships, what does not exist yet, what the security claims actually guarantee, and what is urgent.",
+  "demand": {
+    "label": "The number that matters",
+    "metrics": [
+      { "id": "outreach_sent", "label": "Outreach sent", "value": 0 },
+      { "id": "calls", "label": "Calls held", "value": 0 },
+      { "id": "real_repo_installs", "label": "Real-repo installs", "value": 0 },
+      { "id": "paid_pilots", "label": "Paid pilots or LOIs", "value": 0 }
+    ],
+    "note": "Kill gate at day 90: three external teams with written compliance willingness. Today: 0 of 3."
+  },
+  "shipped": [
+    {
+      "id": "receipts",
+      "title": "Signed receipts",
+      "detail": "Ed25519 signature over canonical JSON. Any third party can verify offline with a pinned public key, no server or log required.",
+      "evidence": ["internal/receipt/receipt.go", "internal/receipt/sign.go", "cmd/selo/cmd_verify.go"]
+    },
+    {
+      "id": "policy",
+      "title": "Policy in selo run",
+      "detail": "Forbidden files, forbidden claims, secret scan, allowed files, patch limits, and required commands that must pass before a verdict is signed.",
+      "evidence": ["internal/pipeline/pipeline.go", "internal/governor/governor.go", "internal/runner/runner.go"]
+    },
+    {
+      "id": "signers",
+      "title": "Two signing backends",
+      "detail": "file (default, attributable) and command (SELO_SIGNER=command, key stays in an external program) plus --require-keysource=command.",
+      "evidence": ["internal/receipt/signer.go", "cmd/selo/cmd_verify.go"]
+    },
+    {
+      "id": "interop",
+      "title": "Interoperable evidence",
+      "detail": "in-toto Statement v1 / DSSE export, Sigstore Rekor logging, and opt-in RFC 3161 timestamps with --tsa-ca and --require-tsa.",
+      "evidence": ["internal/receipt/dsse.go", "internal/receipt/rekor.go", "internal/receipt/tsa.go", "cmd/selo/cmd_receipt.go"]
+    },
+    {
+      "id": "mcp",
+      "title": "MCP server (stdio)",
+      "detail": "selo_check_diff, selo_preflight, and selo_scan_path over stdio for Claude Code, Cursor, and other MCP clients.",
+      "evidence": ["internal/mcpserver/server.go", "internal/mcpserver/tools.go", "cmd/selo/cmd_mcp.go"]
+    },
+    {
+      "id": "browser",
+      "title": "Browser verifier and policy generator",
+      "detail": "Verification and policy generation run locally in the browser on a Zig-compiled WebAssembly Ed25519 kernel, with a Web Crypto fallback.",
+      "evidence": ["landing/verify-core.js", "tools/selo-site/src/verify.zig", "landing/verify.html", "landing/policy.html"]
+    },
+    {
+      "id": "release",
+      "title": "Verifiable release chain",
+      "detail": "Four binaries, checksums.txt, cosign keyless signature, SLSA L3 provenance. install.sh verifies all three proofs and fails closed.",
+      "evidence": [".github/workflows/release.yml", "install.sh", "scripts/test-install.sh"]
+    },
+    {
+      "id": "ci",
+      "title": "CI on every push",
+      "detail": "Go tests on ubuntu and macOS, plus a site job running Zig unit tests and the Playwright suites against the real server.",
+      "evidence": [".github/workflows/ci.yml", "tools/selo-site/test/public.test.mjs", "tools/selo-site/test/internal.test.mjs"]
+    }
+  ],
+  "not_built": [
+    {
+      "id": "ci-witness",
+      "priority": "P0",
+      "title": "CI-witness signer",
+      "detail": "action.yml plus GitHub OIDC / cosign: the receipt is signed by the CI job, not the agent host. Without it, every receipt is signed on the same machine the agent ran on.",
+      "evidence": []
+    },
+    {
+      "id": "yolo-wrapper",
+      "priority": "P0",
+      "title": "One-command YOLO wrapper",
+      "detail": "selo run -- claude --dangerously-skip-permissions (or codex, opencode) with policy and a receipt and no extra setup.",
+      "evidence": []
+    },
+    {
+      "id": "key-lifecycle",
+      "priority": "P1",
+      "title": "Key rotation, multi-key trust, revocation",
+      "detail": "Today there is one key under ~/.selo or one SELO_SIGNER_COMMAND. No rotation, no revocation list.",
+      "evidence": []
+    },
+    {
+      "id": "mcp-http",
+      "priority": "P1",
+      "title": "HTTP/SSE MCP endpoint",
+      "detail": "serve-http exists only in an uncommitted working tree. Untested and unshipped.",
+      "evidence": []
+    },
+    {
+      "id": "deploy",
+      "priority": "P1",
+      "title": "Deploy the new site",
+      "detail": "selo.c1.run still serves the old single-page site. landing/ changes are not live yet (Cloudflare, owner).",
+      "evidence": []
+    },
+    {
+      "id": "hosted-verify",
+      "priority": "P2",
+      "title": "Hosted verify and receipt query API",
+      "detail": "Verification is local, in the CLI or the browser. There is no server-side verify endpoint and no queryable receipt log.",
+      "evidence": []
+    },
+    {
+      "id": "scitt-profile",
+      "priority": "P2",
+      "title": "SCITT / Agent Record profile",
+      "detail": "Receipts export as DSSE and in-toto statements, but there is no published SCITT transparency-service profile or cross-verification.",
+      "evidence": []
+    },
+    {
+      "id": "crypto-review",
+      "priority": "P3",
+      "title": "External review of the Zig Ed25519 kernel",
+      "detail": "RFC 8032 and SHA-256 vectors pass in unit tests. No third-party audit of the WebAssembly verifier.",
+      "evidence": []
+    }
+  ],
+  "security": {
+    "holds": [
+      {
+        "claim": "Receipts are tamper-evident. A third party can verify offline with a pinned public key.",
+        "evidence": ["internal/receipt/receipt.go", "cmd/selo/cmd_verify.go"]
+      },
+      {
+        "claim": "Policy is evaluated in selo run, outside the agent's discretion.",
+        "evidence": ["internal/pipeline/pipeline.go", "internal/runner/runner.go"]
+      },
+      {
+        "claim": "The command backend delegates signing to an external program, so the private key never enters Selo or an agent-readable file.",
+        "evidence": ["internal/receipt/signer.go"]
+      },
+      {
+        "claim": "Receipts export as DSSE and in-toto statements, and the verifier accepts both.",
+        "evidence": ["internal/receipt/dsse.go", "cmd/selo/cmd_verify.go"]
+      }
+    ],
+    "conditional": [
+      {
+        "claim": "Non-repudiation is enforceable only with the command backend, --require-keysource=command, and a pinned --pubkey. The default file backend is attributable and tamper-evident, not enforceable.",
+        "evidence": ["internal/receipt/signer.go", "SECURITY.md"]
+      }
+    ],
+    "gaps": [
+      {
+        "gap": "No OS sandbox. Containment is a git worktree only; docker and local strategies are refused. Selo limits what is accepted and recorded, not what the agent executes.",
+        "evidence": ["internal/containment/containment.go", "cmd/selo/main.go"]
+      },
+      {
+        "gap": "Key isolation is procedural. With the file backend, or any agent with host access, the agent can read the key or invoke the signer command.",
+        "evidence": ["internal/receipt/signer.go"]
+      },
+      {
+        "gap": "No rotation or revocation. One key, no revocation list, no multi-key trust store.",
+        "evidence": []
+      },
+      {
+        "gap": "Timestamps and Rekor are opt-in follow-up commands, not part of selo run. Offline runs record Timestamp: ABSENT.",
+        "evidence": ["internal/receipt/tsa.go", "internal/receipt/rekor.go"]
+      },
+      {
+        "gap": "The Zig WebAssembly verifier kernel is unaudited, and the project has a single maintainer.",
+        "evidence": ["tools/selo-site/src/verify.zig"]
+      }
+    ]
+  },
+  "urgency": {
+    "label": "What is urgent",
+    "headline": "The highest risk is not a missing feature. It is another week of building without a single conversation.",
+    "steps": [
+      { "label": "1 · now", "text": "The tracker has 0 rows. Send 10 messages a day for 3 days." },
+      { "label": "2 · gate", "text": "30 sent → 10 calls → 3 real-repo installs → 1 paid pilot or LOI." },
+      { "label": "3 · signal", "text": "\"Can we run this in CI?\" → build the CI-witness action.yml (P0)." },
+      { "label": "4 · no signal", "text": "Replies without installs: wrong wedge. No replies: wrong channel. No pain: kill." }
+    ],
+    "note": "Kill gate at day 90: three external teams with written compliance willingness. Today: 0 of 3."
+  }
+}

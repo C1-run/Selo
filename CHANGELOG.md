@@ -6,6 +6,17 @@ for an early project — breaking config or receipt-schema changes bump the mino
 
 ## [Unreleased]
 
+### Added
+
+- **Public transparency board.** `landing/transparency.html` renders
+  `landing/status.json`: what ships (each item naming the files that implement
+  it), what is not built with P0–P3 priorities, the security posture (holds,
+  conditional claims, gaps), the demand counters, and the urgency ladder.
+  `STATUS.md` is generated from the same JSON by
+  `tools/selo-site/gen-status.mjs`, and the site test suite fails if an
+  evidence path is missing, if `STATUS.md` drifts, or if the page stops
+  rendering the board. Footer links on every page now point to it.
+
 ## [0.8.0] — 2026-12-19
 
 ### Added

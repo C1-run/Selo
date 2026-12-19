@@ -5,14 +5,16 @@
 //
 // Run:  BASE_URL=http://127.0.0.1:8931 PLAYWRIGHT_PATH=… node tools/selo-site/test/public.test.mjs
 
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import net from "node:net";
 import {
   loadPlaywright, launch, openPage, cspViolations, httpGet, noOverflow, makeChecker, BASE_URL,
 } from "./lib.mjs";
+import { renderStatusMd } from "../gen-status.mjs";
 
 const { chromium } = loadPlaywright();
 const t = makeChecker();
@@ -101,7 +103,7 @@ await t.step("keep-alive connections do not starve the server", async () => {
 t.section("consistency — icons, theme-color, unified nav + footer");
 
 await t.step("head icons and meta on every page", async () => {
-  const pages = ["/", "/verify.html", "/policy.html", "/solutions.html", "/vault.html", "/directory.html"];
+  const pages = ["/", "/verify.html", "/policy.html", "/solutions.html", "/transparency.html", "/vault.html", "/directory.html"];
   for (const path of pages) {
     const { context, page } = await openPage(browser);
     await page.goto(BASE_URL + path, { waitUntil: "networkidle" });
@@ -117,8 +119,8 @@ await t.step("head icons and meta on every page", async () => {
 
 await t.step("subpages share one nav with aria-current and one footer link set", async () => {
   const navOrder = ["/", "/verify.html", "/policy.html", "/solutions.html", "/#quickstart"];
-  const expectedFooter = ["/", "/verify.html", "/policy.html", "/solutions.html", "/vault.html", "/directory.html"];
-  const pages = ["/verify.html", "/policy.html", "/solutions.html", "/vault.html", "/directory.html", "/no-such-page"];
+  const expectedFooter = ["/", "/verify.html", "/policy.html", "/solutions.html", "/transparency.html", "/vault.html", "/directory.html"];
+  const pages = ["/verify.html", "/policy.html", "/solutions.html", "/transparency.html", "/vault.html", "/directory.html", "/no-such-page"];
   for (const path of pages) {
     const { context, page } = await openPage(browser, { allowConsole: [/Failed to load resource/] });
     await page.goto(BASE_URL + path, { waitUntil: "networkidle" });
@@ -133,6 +135,78 @@ await t.step("subpages share one nav with aria-current and one footer link set",
     t.check(path + " aria-current matches the page", JSON.stringify(cur) === JSON.stringify(want), JSON.stringify(cur));
     const footer = await page.evaluate(() => Array.from(document.querySelectorAll("footer.site-footer .links a")).map((a) => a.getAttribute("href")));
     t.check(path + " footer has the full link set", expectedFooter.every((h) => footer.includes(h)) && footer.some((h) => /privacy/.test(h)), footer.join(","));
+    await context.close();
+  }
+});
+
+/* ------------------------------------------------------------------ */
+t.section("transparency — status.json, STATUS.md, /transparency.html");
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+const status = JSON.parse(readFileSync(join(repoRoot, "landing/status.json"), "utf8"));
+const landingIndex = readFileSync(join(repoRoot, "landing/index.html"), "utf8");
+
+await t.step("status.json matches the release and every claim has real evidence", async () => {
+  const m = landingIndex.match(/"softwareVersion":"([^"]+)"/);
+  t.check("version matches landing softwareVersion", m !== null && status.version === m[1], `status=${status.version} landing=${m && m[1]}`);
+  const missingShipped = status.shipped
+    .flatMap((it) => (it.evidence.length ? it.evidence : ["(no evidence) " + it.id]))
+    .filter((p) => !existsSync(join(repoRoot, p)));
+  t.check("every shipped item has evidence and every path exists", status.shipped.length >= 6 && missingShipped.length === 0, missingShipped.join(","));
+  const badPrio = status.not_built.filter((it) => !["P0", "P1", "P2", "P3"].includes(it.priority)).map((it) => it.id);
+  t.check("every not-built item carries P0-P3", status.not_built.length >= 5 && badPrio.length === 0, badPrio.join(","));
+  t.check("at least two P0 gaps are listed", status.not_built.filter((it) => it.priority === "P0").length >= 2, "");
+  const secPaths = [...status.security.holds, ...status.security.conditional].flatMap((c) => c.evidence);
+  const missingSec = secPaths.filter((p) => !existsSync(join(repoRoot, p)));
+  t.check("security claims point at existing files", secPaths.length >= 4 && missingSec.length === 0, missingSec.join(","));
+  t.check("security gaps are listed", status.security.gaps.length >= 3, `${status.security.gaps.length} gaps`);
+  const cond = status.security.conditional.map((c) => c.claim).join(" ");
+  t.check("non-repudiation is stated as conditional", /command backend/i.test(cond) && /--require-keysource=command/.test(cond) && /not enforceable/i.test(cond), cond);
+  const ids = status.demand.metrics.map((mm) => mm.id);
+  t.check("demand tracks outreach, calls, installs, pilots", ["outreach_sent", "calls", "real_repo_installs", "paid_pilots"].every((id) => ids.includes(id)), ids.join(","));
+});
+
+await t.step("STATUS.md is generated from status.json", async () => {
+  const md = readFileSync(join(repoRoot, "STATUS.md"), "utf8");
+  t.check("STATUS.md equals renderStatusMd(status.json)", md === renderStatusMd(status), `STATUS.md ${md.length} chars`);
+  t.check("STATUS.md names the version and the sandbox gap", md.includes(`v${status.version}`) && /No OS sandbox/i.test(md), "");
+});
+
+await t.step("/transparency.html renders the board from status.json", async () => {
+  const { context, page, errors } = await openPage(browser);
+  await page.goto(BASE_URL + "/transparency.html", { waitUntil: "networkidle" });
+  await page.waitForSelector("#shipped-grid .uc-card");
+  const r = await page.evaluate(() => ({
+    h1: document.querySelector("h1") ? document.querySelector("h1").textContent.trim() : "",
+    shipped: document.querySelectorAll("#shipped-grid .uc-card").length,
+    notbuilt: document.querySelectorAll("#notbuilt-grid .uc-card").length,
+    holds: document.querySelectorAll("#security-grid .status-list.ok li").length,
+    gaps: document.querySelectorAll("#security-grid .status-list.bad li").length,
+    p0: Array.from(document.querySelectorAll("#notbuilt-grid .badge")).filter((b) => b.textContent.trim() === "P0").length,
+    stats: Array.from(document.querySelectorAll("#demand-grid .stat b")).map((b) => b.textContent.trim()),
+    steps: document.querySelectorAll("#urgency-grid .uc-card").length,
+    meta: document.getElementById("status-meta").textContent,
+    body: document.body.innerText,
+  }));
+  t.check("h1 present", r.h1.length > 10, r.h1);
+  t.check("shipped cards match status.json", r.shipped === status.shipped.length, `${r.shipped}/${status.shipped.length}`);
+  t.check("not-built cards match status.json", r.notbuilt === status.not_built.length, `${r.notbuilt}/${status.not_built.length}`);
+  t.check("holds and gaps lists render", r.holds === status.security.holds.length && r.gaps === status.security.gaps.length, `${r.holds}/${status.security.holds.length} holds, ${r.gaps}/${status.security.gaps.length} gaps`);
+  t.check("P0 badges visible", r.p0 === status.not_built.filter((it) => it.priority === "P0").length, String(r.p0));
+  t.check("demand metrics render as numbers", r.stats.length === status.demand.metrics.length && r.stats.every((v) => /^\d+$/.test(v)), r.stats.join(","));
+  t.check("urgency steps render", r.steps === status.urgency.steps.length, `${r.steps}/${status.urgency.steps.length}`);
+  t.check("meta shows version and date", r.meta.includes(status.version) && r.meta.includes(status.updated), r.meta);
+  t.check("page states the conditional and the sandbox gap", /not enforceable/i.test(r.body) && /attributable/i.test(r.body) && /No OS sandbox/i.test(r.body), "");
+  t.check("no console errors", errors.length === 0, errors.join(" | "));
+  await context.close();
+});
+
+await t.step("/transparency.html stays inside 390px and 320px viewports", async () => {
+  for (const width of [390, 320]) {
+    const { context, page } = await openPage(browser, { viewport: { width, height: 800 } });
+    await page.goto(BASE_URL + "/transparency.html", { waitUntil: "networkidle" });
+    await page.waitForSelector("#shipped-grid .uc-card");
+    t.check(`no horizontal overflow at ${width}px`, await noOverflow(page));
     await context.close();
   }
 });

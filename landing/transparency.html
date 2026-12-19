@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Transparency — Selo</title>
+    <meta name="description" content="What Selo ships, what does not exist yet, what the security claims actually guarantee, and what is urgent. Generated from status.json and checked by tests." />
+    <link rel="canonical" href="https://selo.c1.run/transparency.html" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://selo.c1.run/transparency.html" />
+    <meta property="og:title" content="Transparency — Selo" />
+    <meta property="og:description" content="What Selo ships, what does not exist yet, what the security claims actually guarantee, and what is urgent." />
+    <meta property="og:image" content="https://selo.c1.run/social-preview.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta property="og:image:alt" content="Selo — signed safety receipts for AI coding agents: audit the diff, sign the verdict, verify the receipt." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Transparency — Selo" />
+    <meta name="twitter:description" content="What Selo ships, what does not exist yet, what the security claims actually guarantee, and what is urgent." />
+    <meta name="twitter:image" content="https://selo.c1.run/social-preview.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#0a0f13" />
+    <link rel="stylesheet" href="/site.css" />
+    <script src="/site.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="wrap">
+        <div class="brand-group">
+          <a class="brand" href="/" aria-label="Selo home">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2.5 4.5 5.5v6c0 4.6 3.2 8.6 7.5 10 4.3-1.4 7.5-5.4 7.5-10v-6L12 2.5Z"/>
+              <path d="m8.8 12 2.2 2.2 4.2-4.4"/>
+            </svg>
+            <span>SELO</span>
+          </a>
+          <span class="ver-pill">TRANSPARENCY</span>
+        </div>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="/">Home</a>
+          <a href="/verify.html">Verifier</a>
+          <a href="/policy.html">Policy generator</a>
+          <a href="/solutions.html">Solutions</a>
+          <a href="/#quickstart">Quick start</a>
+        </nav>
+        <div class="nav-actions">
+          <a class="btn" href="/">← Back to landing</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="page-hero">
+        <div class="wrap">
+          <span class="kicker">Status board</span>
+          <h1>What ships, what does not, and what is urgent</h1>
+          <p>
+            A signing layer is only worth trusting if it says plainly where it stops. This page is rendered from
+            <code>/status.json</code>; every shipped claim names the files that implement it, and a test fails if an
+            evidence path disappears. The same content lives in <code>STATUS.md</code> in the repository.
+          </p>
+          <p id="status-meta" class="kicker" style="margin-top:14px;"></p>
+        </div>
+      </section>
+
+      <section class="section" id="demand">
+        <div class="wrap">
+          <div class="section-head">
+            <span class="kicker">Demand</span>
+            <h2 id="demand-label">The number that matters</h2>
+            <p id="demand-note"></p>
+          </div>
+          <div class="stat-grid" id="demand-grid"></div>
+        </div>
+      </section>
+
+      <section class="section alt" id="shipped">
+        <div class="wrap">
+          <div class="section-head">
+            <span class="kicker">Shipped</span>
+            <h2>In the release, with evidence</h2>
+            <p>Each card names the files that implement the claim. If a file is missing, the site test suite fails.</p>
+          </div>
+          <div class="uc-grid" id="shipped-grid"></div>
+        </div>
+      </section>
+
+      <section class="section" id="not-built">
+        <div class="wrap">
+          <div class="section-head">
+            <span class="kicker">Not built</span>
+            <h2>Known gaps, in priority order</h2>
+            <p>P0 blocks the security story. P1 blocks a team rollout. P2 and P3 wait for a paying signal.</p>
+          </div>
+          <div class="uc-grid" id="notbuilt-grid"></div>
+        </div>
+      </section>
+
+      <section class="section alt" id="security">
+        <div class="wrap">
+          <div class="section-head">
+            <span class="kicker">Security posture</span>
+            <h2>What the claims actually guarantee</h2>
+            <p>Selo does not sandbox the agent. It checks what is accepted and signs what happened. These are the limits.</p>
+          </div>
+          <div class="uc-grid" id="security-grid"></div>
+        </div>
+      </section>
+
+      <section class="section" id="urgency">
+        <div class="wrap">
+          <div class="section-head">
+            <span class="kicker">Urgency</span>
+            <h2 id="urgency-headline"></h2>
+          </div>
+          <div class="uc-grid" id="urgency-grid"></div>
+          <p class="notice warn" id="urgency-note" style="margin-top:18px;"></p>
+        </div>
+      </section>
+
+      <noscript>
+        <section class="section">
+          <div class="wrap">
+            <p class="notice">This page renders from <code>/status.json</code>. Read the same content in <code>STATUS.md</code> at the repository root.</p>
+          </div>
+        </section>
+      </noscript>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <div class="footer-row">
+          <span>C1-RUN // SELO · APACHE-2.0</span>
+          <div class="links">
+            <a href="/">Landing</a>
+            <a href="/verify.html">Verifier</a>
+            <a href="/policy.html">Policy generator</a>
+            <a href="/solutions.html">Solutions</a>
+            <a href="/transparency.html">Transparency</a>
+            <a href="/vault.html">Vault preview</a>
+            <a href="/directory.html">Directory preview</a>
+            <a href="https://github.com/C1-run/selo" rel="noopener">Star on GitHub</a>
+            <a href="https://c1.run/privacy" rel="noopener">Privacy</a>
+            <a href="https://c1.run" rel="noopener">C1.RUN</a>
+            <a href="mailto:team@c1.run">TEAM@C1.RUN</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        "use strict";
+        function el(tag, cls, text) {
+          var n = document.createElement(tag);
+          if (cls) n.className = cls;
+          if (text !== undefined && text !== null) n.textContent = text;
+          return n;
+        }
+        function card(tagText, tagCls, title, bodyNode, footText) {
+          var c = el("article", "uc-card");
+          var body = el("div");
+          body.appendChild(el("span", tagCls, tagText));
+          if (title) body.appendChild(el("h3", "", title));
+          body.appendChild(bodyNode);
+          c.appendChild(body);
+          if (footText) c.appendChild(el("p", "status-evidence", footText));
+          return c;
+        }
+        function list(items, cls, pick) {
+          var ul = el("ul", "status-list " + cls);
+          items.forEach(function (item) {
+            var li = el("li", "", pick(item));
+            ul.appendChild(li);
+          });
+          return ul;
+        }
+        function render(s) {
+          document.getElementById("status-meta").textContent =
+            "Updated " + s.updated + " · v" + s.version + " · " + s.stage;
+
+          document.getElementById("demand-label").textContent = s.demand.label;
+          document.getElementById("demand-note").textContent = s.demand.note;
+          var dg = document.getElementById("demand-grid");
+          s.demand.metrics.forEach(function (m) {
+            var d = el("div", "stat");
+            d.appendChild(el("span", "", m.label));
+            d.appendChild(el("b", "", String(m.value)));
+            dg.appendChild(d);
+          });
+
+          var sg = document.getElementById("shipped-grid");
+          s.shipped.forEach(function (it) {
+            var p = el("p", "", it.detail);
+            sg.appendChild(card(it.id, "uc-tag", it.title, p, it.evidence.join(" · ")));
+          });
+
+          var ng = document.getElementById("notbuilt-grid");
+          s.not_built.forEach(function (it) {
+            var badgeCls = "badge" + (it.priority === "P0" ? " bad" : it.priority === "P1" ? " warn" : "");
+            var p = el("p", "", it.detail);
+            ng.appendChild(card(it.priority, badgeCls, it.title, p, ""));
+          });
+
+          var sec = document.getElementById("security-grid");
+          var holds = el("article", "uc-card");
+          var hb = el("div");
+          hb.appendChild(el("span", "badge ok", "Holds"));
+          hb.appendChild(el("h3", "", "Guaranteed today"));
+          hb.appendChild(list(s.security.holds, "ok", function (c) { return c.claim; }));
+          holds.appendChild(hb);
+          sec.appendChild(holds);
+
+          var cond = el("article", "uc-card");
+          var cb = el("div");
+          cb.appendChild(el("span", "badge warn", "Conditional"));
+          cb.appendChild(el("h3", "", "Only with the right flags"));
+          cb.appendChild(list(s.security.conditional, "warn", function (c) { return c.claim; }));
+          cond.appendChild(cb);
+          sec.appendChild(cond);
+
+          var gaps = el("article", "uc-card");
+          var gb = el("div");
+          gb.appendChild(el("span", "badge bad", "Gaps"));
+          gb.appendChild(el("h3", "", "Known limits"));
+          gb.appendChild(list(s.security.gaps, "bad", function (g) { return g.gap; }));
+          gaps.appendChild(gb);
+          sec.appendChild(gaps);
+
+          document.getElementById("urgency-headline").textContent = s.urgency.headline;
+          var ug = document.getElementById("urgency-grid");
+          s.urgency.steps.forEach(function (st) {
+            var p = el("p", "", st.text);
+            ug.appendChild(card(st.label, "uc-tag", "", p, ""));
+          });
+          document.getElementById("urgency-note").textContent = s.urgency.note;
+        }
+        fetch("/status.json", { cache: "no-store" })
+          .then(function (r) { if (!r.ok) throw new Error("status.json " + r.status); return r.json(); })
+          .then(render)
+          .catch(function (e) {
+            var note = el("p", "notice bad", "Could not load /status.json: " + e.message + ". Read STATUS.md at the repository root.");
+            document.getElementById("demand-grid").replaceWith(note);
+          });
+      })();
+    </script>
+  </body>
+</html>
