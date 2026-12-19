@@ -3,7 +3,7 @@
 > Generated from `landing/status.json` by `tools/selo-site/gen-status.mjs`.
 > Do not edit by hand: edit the JSON, then run `node tools/selo-site/gen-status.mjs`.
 
-Updated: 2026-12-19 · Version: v0.9.0 · Stage: pre-PMF: design-partner search
+Updated: 2026-12-20 · Version: v0.10.0 · Stage: pre-PMF: design-partner search
 
 Selo is a signing layer for what AI coding agents do: policy checks before a change is accepted, and a signed receipt anyone can verify offline afterwards. This page lists what ships, what does not exist yet, what the security claims actually guarantee, and what is urgent.
 
@@ -32,16 +32,20 @@ Kill gate at day 90: three external teams with written compliance willingness. T
 - **One-command YOLO wrapper** — selo yolo runs Claude Code, Codex, or OpenCode with permission prompts disabled inside selo run's worktree; file signer refused unless explicitly acknowledged. Evidence: `cmd/selo/cmd_yolo.go`, `cmd/selo/cmd_yolo_test.go`, `internal/runner/runner.go`
 - **CI-witness signer** — selo receipt witness re-verifies the receipt and recomputes the diff from git; action.yml + workflow_run cosign-sign the statement with the workflow OIDC identity. Evidence: `cmd/selo/cmd_witness.go`, `action.yml`, `.github/workflows/ci-witness.yml`
 - **External signer by default** — selo run fails closed unless SELO_SIGNER=command is configured; --allow-file-signer and --dev are explicit opt-outs, and forge.signer_policy pins the policy in config. Evidence: `cmd/selo/cmd_run.go`, `cmd/selo/cmd_init.go`, `cmd/selo/cmd_run_test.go`
+- **Key rotation, multi-key trust, revocation** — ~/.selo/trust-store.json pins multiple Ed25519 keys. Rotation retires active keys but keeps historical receipts valid; revocation fails every receipt signed by that key. selo verify applies the store automatically, and --require-trusted-signer rejects unknown keys. Evidence: `internal/receipt/truststore.go`, `cmd/selo/cmd_keys.go`, `cmd/selo/cmd_verify.go`
+- **Verification and receipt-query API** — selo verify serve exposes POST /verify, GET /receipts and GET /receipts/{id} on loopback by default, with bearer auth off-loopback, an explicit CORS allowlist and a 1 MiB body cap. Self-hosted; no public endpoint is operated. Evidence: `cmd/selo/cmd_verify_serve.go`, `cmd/selo/cmd_verify_serve_test.go`
+- **SCITT Signed Statement profile** — selo receipt scitt exports a receipt as an RFC 9943 COSE_Sign1 Signed Statement; selo receipt scitt-verify checks the COSE signature, CWT claims and inner receipt. The profile explicitly does not claim a Transparency Service Receipt or an IETF Agent Record standard. Evidence: `internal/scitt/statement.go`, `cmd/selo/cmd_scitt.go`, `docs/scitt-profile.md`
+- **Crypto review pack (prepared, not audited)** — Deterministic Go-generated RFC 8032 and SHA-256 vectors are cross-checked against the Zig WASM kernel in Playwright. Scope, threat model, claims, non-claims and a reviewer checklist are published. An external audit has not been obtained. Evidence: `docs/crypto-review/README.md`, `tools/selo-site/test/crypto-vectors.json`, `tools/selo-site/test/crypto.test.mjs`
 
 ## Not built
 
 | Priority | Item | Detail |
 | --- | --- | --- |
-| P1 | Key rotation, multi-key trust, revocation | Today there is one key under ~/.selo or one SELO_SIGNER_COMMAND. No rotation, no revocation list. |
 | P1 | Deploy the new site | selo.c1.run still serves the old single-page site. landing/ changes are not live yet (Cloudflare, owner). |
-| P2 | Hosted verify and receipt query API | Verification is local, in the CLI or the browser. There is no server-side verify endpoint and no queryable receipt log. |
-| P2 | SCITT / Agent Record profile | Receipts export as DSSE and in-toto statements, but there is no published SCITT transparency-service profile or cross-verification. |
-| P3 | External review of the Zig Ed25519 kernel | RFC 8032 and SHA-256 vectors pass in unit tests. No third-party audit of the WebAssembly verifier. |
+| P2 | Public hosted verify endpoint | selo verify serve ships as a self-hostable, loopback-by-default server. No public endpoint is operated by the project; hosting, TLS and abuse controls remain owner-gated. |
+| P2 | Shared queryable receipt log | The query API reads a local archive. There is no shared append-only log or cross-organization receipt index. |
+| P2 | SCITT Transparency Service registration | Signed Statement export ships. There is no VDS, no registration, and no SCITT Receipt with an inclusion proof in unprotected header 394. |
+| P3 | External cryptographic review | The review pack and cross-language vectors are published. No third party has audited the Zig WASM verifier or the Web Crypto fallback. |
 
 ## Security posture
 
@@ -51,16 +55,19 @@ Kill gate at day 90: three external teams with written compliance willingness. T
 - Policy is evaluated in selo run, outside the agent's discretion. Evidence: `internal/pipeline/pipeline.go`, `internal/runner/runner.go`
 - The command backend delegates signing to an external program, so the private key never enters Selo or an agent-readable file. Evidence: `internal/receipt/signer.go`
 - Receipts export as DSSE and in-toto statements, and the verifier accepts both. Evidence: `internal/receipt/dsse.go`, `cmd/selo/cmd_verify.go`
+- A revoked signing key fails verification even when its receipt signature is mathematically valid; rotated keys remain valid for historical receipts. Evidence: `internal/receipt/truststore.go`, `cmd/selo/cmd_verify.go`
 
 ### Conditional
 
 - Non-repudiation is enforceable only with the command backend, --require-keysource=command, and a pinned --pubkey. The default file backend is attributable and tamper-evident, not enforceable. Evidence: `internal/receipt/signer.go`, `SECURITY.md`
+- A SCITT Signed Statement proves who issued the statement. It is not a SCITT Receipt and does not claim VDS registration, inclusion, or non-equivocation. Evidence: `docs/scitt-profile.md`, `internal/scitt/statement.go`
 
 ### Gaps
 
 - No OS sandbox. Containment is a git worktree only; docker and local strategies are refused. Selo limits what is accepted and recorded, not what the agent executes.
 - Timestamps and Rekor are opt-in follow-up commands, not part of selo run. Offline runs record Timestamp: ABSENT.
 - The Zig WebAssembly verifier kernel is unaudited, and the project has a single maintainer.
+- No public hosted verifier or shared receipt log. The verification API must be self-hosted; there is no project-operated endpoint.
 
 ## What is urgent
 

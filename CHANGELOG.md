@@ -6,6 +6,39 @@ for an early project — breaking config or receipt-schema changes bump the mino
 
 ## [Unreleased]
 
+## [0.10.0] — 2026-12-20
+
+### Added
+
+- **Key lifecycle: multi-key trust, rotation and revocation.** `~/.selo/trust-store.json`
+  holds pinned public keys with `active`, `rotated` and `revoked` states. New
+  commands: `selo keys trust`, `list`, `revoke` and `rotate`. `selo verify`
+  applies the store automatically when it exists: a revoked key fails a
+  receipt even when its signature is mathematically valid, while a rotated key
+  stays valid for historical receipts. `--require-trusted-signer` rejects keys
+  absent from the store; `--trust-store` points at a shared store.
+- **`selo verify serve` — a local verification and receipt-query API.** `POST
+  /verify` verifies a receipt or DSSE envelope; `GET /receipts` filters the
+  archive by task, verdict, key id and time; `GET /receipts/{id}` returns one
+  receipt. Loopback by default, bearer token required off-loopback, explicit
+  CORS allowlist, 1 MiB body cap, no-store headers and server timeouts.
+- **SCITT Signed Statement export.** `selo receipt scitt` wraps a receipt in an
+  RFC 9943 COSE_Sign1 Signed Statement; `selo receipt scitt-verify` checks the
+  COSE signature, CWT claims and inner receipt. The profile is documented in
+  `docs/scitt-profile.md`. It explicitly does **not** claim a Transparency
+  Service Receipt, inclusion proof, or a nonexistent IETF "Agent Record" standard.
+- **Crypto review pack.** Deterministic Go-generated RFC 8032 and SHA-256
+  vectors (`tools/selo-site/test/crypto-vectors.json`) are cross-checked
+  against the Zig WASM kernel in a new Playwright suite. The scope, threat
+  model, claims, non-claims and reviewer checklist live in
+  `docs/crypto-review/README.md`. The kernel is prepared for review, not audited.
+
+### Changed
+
+- `selo verify` gained `key_trust_state`, `key_trust_ok` and `key_trust_reason`
+  in its JSON output. Verification now takes an explicit options value
+  internally, so concurrent API requests cannot affect each other's gates.
+
 ## [0.9.0] — 2026-12-20
 
 ### Changed

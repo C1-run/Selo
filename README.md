@@ -129,11 +129,13 @@ diff from git, and cosign-signs an in-toto witness with the workflow's OIDC
 identity. The agent's receipt is unchanged; verifiers pin both identities.
 
 Be honest about what this is: the agent has your user's privileges and Selo
-does **not** provide an OS sandbox — containment is a git worktree. With the
-default `file` signer the agent can read `~/.selo/signing-key`, so the receipt
-is attributable but not enforceably non-repudiable. Use the `command` signer
-and verify with `selo verify --pubkey <pinned> --require-keysource=command` when
-the receipt has to convince someone outside your machine (ADR-008).
+does **not** provide an OS sandbox — containment is a git worktree. Since
+v0.9.0 the default is an external `command` signer: `selo run` fails closed
+rather than signing with a file the agent can read. Opting down to a `file`
+signer is explicit (`--allow-file-signer` or `signer_policy: attributable`) and
+yields attribution evidence only. Verify with `selo verify --pubkey <pinned>
+--require-keysource=command` when the receipt has to convince someone outside
+your machine (ADR-008).
 
 ## Why Selo
 
@@ -174,18 +176,22 @@ then rerun. Installation may bootstrap cosign and prompt for sudo.
 - **Post-execution audit, not prevention.** Selo rejects violating changes inside a contained worktree; it does not intercept the agent mid-run.
 - **Worktree containment, not a sandbox.** `containment.strategy: docker` or `local` is refused with an error. If you need container isolation, pair Selo with one.
 - **Heuristics, not SAST.** Catches secrets, forbidden files, forbidden claims, scope violations, and test tampering — it does not find SQLi or CVEs.
-- **Local key trust domain.** Under the default `~/.selo/signing-key`, an agent running as the same OS user could read the key; receipts are *operator-signed, tamper-evident* unless delegated to an external signer (`SELO_SIGNER=command` + `selo verify --require-keysource=command --pubkey <fp>`). See [SECURITY.md](SECURITY.md#threat-model-what-a-receipt-does-and-does-not-prove).
+- **Local key trust domain is opt-in.** `selo run` defaults to `signer_policy: isolated` and refuses file/keychain signers unless `--allow-file-signer`, `--dev`, or `signer_policy: attributable` is explicit. With an external command signer, a third party can enforce the separation using `selo verify --require-keysource=command --pubkey <fp>`. See [SECURITY.md](SECURITY.md#threat-model-what-a-receipt-does-and-does-not-prove).
 
 <details>
-<summary><strong>Full v0.8 capability &amp; threat-model reference (ADRs, TSA, Rekor, in-toto/DSSE)</strong></summary>
+<summary><strong>Full v0.10 capability &amp; threat-model reference (ADRs, TSA, Rekor, in-toto/DSSE)</strong></summary>
 
-### What works in v0.9
+### What works in v0.10
 
-| Capability | Status in v0.8 |
+| Capability | Status in v0.10 |
 |---|---|
 | Post-run safety audit (forbidden file edits, forbidden claims, secret scan, patch/round limits, test integrity) | Enforced on the diff and worktree after the agent runs. Violations reject the task (exit 1) and produce a signed receipt. Since v0.7.0 the **required-commands gate is on by default**: a configured command (`--commands`) that exits non-zero overrides the verdict to `FAILED_REQUIRED_COMMANDS`; `--no-require-commands-pass` restores recording-only. |
 | `opencode.permission_allowlist` | Enforced as a post-run scope check: with a non-empty allowlist, any changed file that does not match it (repo-relative glob patterns; directory prefixes like `src/` or `src/**`) rejects the task. It does not sandbox the agent process itself. |
-| `selo verify` | Re-checks a receipt's content hash and Ed25519 signature; `--anchor` also verifies the git anchor. With `--pubkey <fingerprint\|file>` it proves the signer (provenance); without it, reports `Provenance: UNPINNED_*` — internally consistent but not proven who signed. |
+| `selo verify` | Re-checks a receipt's content hash and Ed25519 signature; `--anchor` also verifies the git anchor. With `--pubkey <fingerprint\|file>` it proves the signer (provenance); without it, reports `Provenance: UNPINNED_*` — internally consistent but not proven who signed. Since v0.10 it also applies `~/.selo/trust-store.json`: revoked keys fail, rotated keys remain valid for old receipts, and `--require-trusted-signer` rejects unknown keys. |
+| Key lifecycle | `selo keys trust\|list\|revoke\|rotate` maintain a multi-key trust store. Rotation retires active keys without invalidating historical receipts; revocation is permanent and fails every receipt signed by that key. Share the store across verifiers with `--trust-store`. |
+| `selo verify serve` | Local HTTP verifier: `POST /verify`, `GET /receipts` (task/verdict/key/time filters) and `GET /receipts/{id}`. Loopback by default; off-loopback requires a bearer token, CORS is an explicit allowlist, and bodies are capped at 1 MiB. It verifies locally and never signs. |
+| SCITT profile | `selo receipt scitt` exports a receipt as an RFC 9943 COSE_Sign1 Signed Statement; `selo receipt scitt-verify` checks the COSE signature and claims. This is not a Transparency Service Receipt and claims no inclusion proof. See [docs/scitt-profile.md](docs/scitt-profile.md). |
+| Crypto review pack | Deterministic Go-generated RFC 8032 and SHA-256 vectors are cross-checked against the Zig WASM kernel. Scope, threat model, claims, non-claims and reviewer checklist are in [docs/crypto-review/README.md](docs/crypto-review/README.md). The kernel is prepared for review, not audited. |
 | `selo receipt` | `receipt list` and `receipt show` render a receipt as a decision card — always including its integrity state — with `--format github` ready for a CI job summary or a PR comment; `receipt show` also takes `--pubkey`. A reusable workflow posts the card as a sticky PR comment (see [Surfacing receipts on pull requests](#surfacing-receipts-on-pull-requests)). |
 | `selo receipt export` | Re-signs a receipt as an **in-toto Statement v1** wrapped in a **DSSE** envelope (`--format in-toto`), so third parties can verify with standard tooling (cosign, slsa-verifier) without installing Selo. The signature covers the DSSE PAE over the exact statement bytes. `selo verify` accepts an envelope too. The native `receipt.json` is unchanged. |
 | Signed receipts | Ed25519 over canonical receipt JSON. `selo keys generate` writes a signing key (mode 0600), which Selo then **loads automatically** (`~/.selo/signing-key`) — no env var needed. Signing is fail-closed: with no key at all, `selo run` exits non-zero unless you pass `--dev` (ephemeral per-process key, stamped `key_mode: ephemeral`). Every receipt records `key_mode`, and binds the audited change (`diff_hash`), the effective policy (`policy_hash`), the build (`selo_version`), and the check-set semantics (`checks_version`) into the signed bytes. |
@@ -209,23 +215,25 @@ Honest counterpoints — read these before adopting:
   with a real scanner — see [the pipeline](#the-pipeline) below.
 - **Containment is worktree-only.** Docker isolation is refused, not silently degraded. If you need
   container isolation today, Selo is not it.
-- **The signer and the agent share a trust domain by default.** `selo run` strips the signing key
-  from the agent's environment, but an agent running as the *same OS user* on the same host can still
-  read `~/.selo/signing-key` and forge a receipt that passes `selo verify --pubkey`. Treat a receipt
+- **An explicit opt-down shares the signer's trust domain with the agent.** `selo run` defaults to
+  `signer_policy: isolated` and refuses file/keychain signers. If you pass `--allow-file-signer` or
+  set `signer_policy: attributable`, an agent running as the *same OS user* can still read
+  `~/.selo/signing-key` and forge a receipt that passes `selo verify --pubkey`. Treat such a receipt
   as tamper-evident evidence of what Selo observed, **not** as non-repudiable proof of agent
-  behavior, unless you run the agent in a separate trust domain (different user, container, or a CI
-  job that cannot read the key). See [SECURITY.md](SECURITY.md#threat-model-what-a-receipt-does-and-does-not-prove).
-  The separation is **enforceable**, not just advisory: `selo verify --require-keysource=command`
-  rejects any receipt whose key was not delegated to an external signer (ADR-008). Pair it with
-  `--pubkey`: `key_source` is self-asserted, so the gate alone cannot tell a genuinely external
-  signer from a receipt signed locally and merely labelled `command`.
+  behavior. See [SECURITY.md](SECURITY.md#threat-model-what-a-receipt-does-and-does-not-prove).
+  With the default `command` signer the separation is **enforceable**, not just advisory:
+  `selo verify --require-keysource=command` rejects any receipt whose key was not delegated to an
+  external signer (ADR-008). Pair it with `--pubkey`: `key_source` is self-asserted, so the gate
+  alone cannot tell a genuinely external signer from a receipt signed locally and merely labelled
+  `command`.
 - **Attribution is conditional, not a default.** With `--tsa` (ADR-005) and `--rekor` (ADR-006)
   a receipt carries an externally verifiable signing time and a public, append-only log entry. But
   both attest to *a signature by some key* — so they only mean something when that key is outside the
-  agent's trust domain (the ADR-008 `command` backend). Under the default `file` backend the honest
-  ceiling is **operator-signed and tamper-evident**; Selo does not claim non-repudiation there. When
-  you *do* deploy `command` with a non-extractable key, `selo verify --require-keysource=command
-  --pubkey <signer>` lets a third party **require** that the key was external. The gate is enforced
+  agent's trust domain (the ADR-008 `command` backend). Under the default isolated policy the
+  signer is external; an explicit `file` opt-down has the honest ceiling of **operator-signed and
+  tamper-evident**, with no non-repudiation claim. When the `command` signer uses a non-extractable
+  key, `selo verify --require-keysource=command --pubkey <signer>` lets a third party **require**
+  that the key was external. The gate is enforced
   only together with `--pubkey`, because `key_source` is self-asserted: without a pinned key a receipt
   that merely claims "command" would pass. See
   [ADR-007](docs/decisions/ADR-007-tiered-non-repudiation-claim.md) and
@@ -494,7 +502,7 @@ Selo is v0.8 — one maintainer, moving deliberately. The near-term focus is the
 engine: tighter checks, and the pieces needed for anyone to verify a receipt
 independently. No accuracy claims until there is a dataset. See
 [CHANGELOG.md](CHANGELOG.md) for what shipped, and
-[What works](#what-works-in-v09) for the current capability list.
+[What works](#what-works-in-v010) for the current capability list.
 
 ## Development
 

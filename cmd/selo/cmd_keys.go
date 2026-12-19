@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/C1-run/selo/internal/receipt"
 	"github.com/spf13/cobra"
@@ -17,6 +18,15 @@ var (
 	keysKeychain   bool
 	keysStoreIn    string
 	keysDeleteFile bool
+
+	keysTrustPub    string
+	keysTrustLabel  string
+	keysStorePath   string
+	keysListPath    string
+	keysRevokeID    string
+	keysRevokeCause string
+	keysRotatePub   string
+	keysRotateLabel string
 )
 
 var keysCmd = &cobra.Command{
@@ -58,6 +68,42 @@ by the same user. See ADR-008 for the trust-domain options.`,
 	RunE: runKeysStore,
 }
 
+var keysTrustCmd = &cobra.Command{
+	Use:   "trust <public-key|file>",
+	Short: "Pin a signing key in the trust store",
+	Long: `Adds a public key to ~/.selo/trust-store.json as active. The store is
+separate from the signing key: a verifier on another machine can pin the same
+key without ever having the seed. Revoked keys always fail verification.`,
+	Args: cobra.ExactArgs(1),
+	RunE: runKeysTrust,
+}
+
+var keysListCmd = &cobra.Command{
+	Use:   "list",
+	Short: "List keys in the trust store",
+	RunE:  runKeysList,
+}
+
+var keysRevokeCmd = &cobra.Command{
+	Use:   "revoke <key-id>",
+	Short: "Revoke a signing key in the trust store",
+	Long: `Revocation is permanent and fails verification for every receipt
+signed by that key, including historical ones. A key ID or a unique prefix of
+at least 8 hex characters is accepted.`,
+	Args: cobra.ExactArgs(1),
+	RunE: runKeysRevoke,
+}
+
+var keysRotateCmd = &cobra.Command{
+	Use:   "rotate <public-key|file>",
+	Short: "Retire all active keys and pin a new one",
+	Long: `Marks every active key as rotated and pins the new public key as
+active. Rotated keys stay in the store so historical receipts still verify;
+they are simply not accepted for new signatures.`,
+	Args: cobra.ExactArgs(1),
+	RunE: runKeysRotate,
+}
+
 func init() {
 	keysGenerateCmd.Flags().StringVar(&keysOut, "out", defaultSigningKeyPath(), "Where to write the base64 seed")
 	keysGenerateCmd.Flags().BoolVar(&keysForce, "force", false, "Overwrite an existing key file")
@@ -69,7 +115,18 @@ func init() {
 	keysStoreCmd.Flags().StringVar(&keysStoreIn, "in", "", "Key file to read the seed from (default: ~/.selo/signing-key)")
 	keysStoreCmd.Flags().BoolVar(&keysDeleteFile, "delete-file", false, "Delete the plaintext key file after storing it in the keychain")
 
-	keysCmd.AddCommand(keysGenerateCmd, keysPubCmd, keysStoreCmd)
+	keysTrustCmd.Flags().StringVar(&keysTrustLabel, "label", "", "Human-readable label for this key")
+	keysTrustCmd.Flags().StringVar(&keysStorePath, "store", "", "Trust store path (default: ~/.selo/trust-store.json)")
+
+	keysListCmd.Flags().StringVar(&keysListPath, "store", "", "Trust store path (default: ~/.selo/trust-store.json)")
+
+	keysRevokeCmd.Flags().StringVar(&keysRevokeCause, "reason", "", "Why this key is being revoked (recorded in the store)")
+	keysRevokeCmd.Flags().StringVar(&keysStorePath, "store", "", "Trust store path (default: ~/.selo/trust-store.json)")
+
+	keysRotateCmd.Flags().StringVar(&keysRotateLabel, "label", "", "Human-readable label for the new key")
+	keysRotateCmd.Flags().StringVar(&keysStorePath, "store", "", "Trust store path (default: ~/.selo/trust-store.json)")
+
+	keysCmd.AddCommand(keysGenerateCmd, keysPubCmd, keysStoreCmd, keysTrustCmd, keysListCmd, keysRevokeCmd, keysRotateCmd)
 }
 
 func defaultSigningKeyPath() string {
@@ -166,5 +223,120 @@ func runKeysStore(cmd *cobra.Command, args []string) error {
 		fmt.Printf("NOTE: the plaintext key file %s is still on disk; remove it (or re-run with --delete-file).\n", path)
 	}
 	fmt.Printf("\nUse it with:\n\n  export SELO_SIGNER=keychain\n")
+	return nil
+}
+
+func resolvePublicKeyArg(arg string) (string, error) {
+	pub, ok := pinnedKeyMaterial(arg)
+	if !ok || strings.TrimSpace(pub) == "" {
+		return "", fmt.Errorf("%q is not a base64 Ed25519 public key or a file containing one", arg)
+	}
+	return pub, nil
+}
+
+func trustStorePathForWrite() string {
+	if strings.TrimSpace(keysStorePath) != "" {
+		return keysStorePath
+	}
+	return receipt.DefaultTrustStorePath()
+}
+
+func runKeysTrust(cmd *cobra.Command, args []string) error {
+	pub, err := resolvePublicKeyArg(args[0])
+	if err != nil {
+		return err
+	}
+	path := trustStorePathForWrite()
+	s, err := receipt.LoadTrustStore(path)
+	if err != nil {
+		return err
+	}
+	k, err := s.Add(pub, keysTrustLabel, time.Now())
+	if err != nil {
+		return err
+	}
+	if err := receipt.SaveTrustStore(path, s); err != nil {
+		return err
+	}
+	fmt.Printf("Trusted key %s (%s) in %s\n", k.KeyID, k.Status, path)
+	if keysTrustLabel != "" {
+		fmt.Printf("Label: %s\n", keysTrustLabel)
+	}
+	return nil
+}
+
+func runKeysList(cmd *cobra.Command, args []string) error {
+	path := keysListPath
+	if strings.TrimSpace(path) == "" {
+		path = trustStorePathForWrite()
+	}
+	s, err := receipt.LoadTrustStore(path)
+	if err != nil {
+		return err
+	}
+	if len(s.Keys) == 0 {
+		fmt.Printf("No keys in trust store %s.\n", path)
+		fmt.Printf("Pin one with: selo keys trust <public-key|file>\n")
+		return nil
+	}
+	fmt.Printf("Trust store: %s (updated %s)\n\n", path, s.UpdatedAt)
+	for _, k := range s.Keys {
+		fmt.Printf("%s  %-8s  %s\n", k.KeyID, k.Status, k.Label)
+		when := k.AddedAt
+		switch k.Status {
+		case receipt.TrustStateRotated:
+			when = k.RotatedAt
+		case receipt.TrustStateRevoked:
+			when = k.RevokedAt
+		}
+		fmt.Printf("           %s%s\n", when, optionalReason(k.Reason))
+	}
+	return nil
+}
+
+func optionalReason(reason string) string {
+	if reason == "" {
+		return ""
+	}
+	return "  — " + reason
+}
+
+func runKeysRevoke(cmd *cobra.Command, args []string) error {
+	path := trustStorePathForWrite()
+	s, err := receipt.LoadTrustStore(path)
+	if err != nil {
+		return err
+	}
+	k, err := s.Revoke(args[0], keysRevokeCause, time.Now())
+	if err != nil {
+		return err
+	}
+	if err := receipt.SaveTrustStore(path, s); err != nil {
+		return err
+	}
+	fmt.Printf("Revoked key %s in %s.\n", k.KeyID, path)
+	fmt.Printf("Receipts signed by this key will now fail verification, including historical ones.\n")
+	return nil
+}
+
+func runKeysRotate(cmd *cobra.Command, args []string) error {
+	pub, err := resolvePublicKeyArg(args[0])
+	if err != nil {
+		return err
+	}
+	path := trustStorePathForWrite()
+	s, err := receipt.LoadTrustStore(path)
+	if err != nil {
+		return err
+	}
+	k, err := s.Rotate(pub, keysRotateLabel, time.Now())
+	if err != nil {
+		return err
+	}
+	if err := receipt.SaveTrustStore(path, s); err != nil {
+		return err
+	}
+	fmt.Printf("Rotated to new active key %s in %s\n", k.KeyID, path)
+	fmt.Printf("Older active keys are now rotated: their historical receipts still verify.\n")
 	return nil
 }

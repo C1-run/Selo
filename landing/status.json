@@ -1,6 +1,6 @@
 {
-  "updated": "2026-12-19",
-  "version": "0.9.0",
+  "updated": "2026-12-20",
+  "version": "0.10.0",
   "stage": "pre-PMF: design-partner search",
   "summary": "Selo is a signing layer for what AI coding agents do: policy checks before a change is accepted, and a signed receipt anyone can verify offline afterwards. This page lists what ships, what does not exist yet, what the security claims actually guarantee, and what is urgent.",
   "demand": {
@@ -150,16 +150,48 @@
         "cmd/selo/cmd_init.go",
         "cmd/selo/cmd_run_test.go"
       ]
+    },
+    {
+      "id": "key-lifecycle",
+      "title": "Key rotation, multi-key trust, revocation",
+      "detail": "~/.selo/trust-store.json pins multiple Ed25519 keys. Rotation retires active keys but keeps historical receipts valid; revocation fails every receipt signed by that key. selo verify applies the store automatically, and --require-trusted-signer rejects unknown keys.",
+      "evidence": [
+        "internal/receipt/truststore.go",
+        "cmd/selo/cmd_keys.go",
+        "cmd/selo/cmd_verify.go"
+      ]
+    },
+    {
+      "id": "verify-api",
+      "title": "Verification and receipt-query API",
+      "detail": "selo verify serve exposes POST /verify, GET /receipts and GET /receipts/{id} on loopback by default, with bearer auth off-loopback, an explicit CORS allowlist and a 1 MiB body cap. Self-hosted; no public endpoint is operated.",
+      "evidence": [
+        "cmd/selo/cmd_verify_serve.go",
+        "cmd/selo/cmd_verify_serve_test.go"
+      ]
+    },
+    {
+      "id": "scitt-profile",
+      "title": "SCITT Signed Statement profile",
+      "detail": "selo receipt scitt exports a receipt as an RFC 9943 COSE_Sign1 Signed Statement; selo receipt scitt-verify checks the COSE signature, CWT claims and inner receipt. The profile explicitly does not claim a Transparency Service Receipt or an IETF Agent Record standard.",
+      "evidence": [
+        "internal/scitt/statement.go",
+        "cmd/selo/cmd_scitt.go",
+        "docs/scitt-profile.md"
+      ]
+    },
+    {
+      "id": "crypto-review-pack",
+      "title": "Crypto review pack (prepared, not audited)",
+      "detail": "Deterministic Go-generated RFC 8032 and SHA-256 vectors are cross-checked against the Zig WASM kernel in Playwright. Scope, threat model, claims, non-claims and a reviewer checklist are published. An external audit has not been obtained.",
+      "evidence": [
+        "docs/crypto-review/README.md",
+        "tools/selo-site/test/crypto-vectors.json",
+        "tools/selo-site/test/crypto.test.mjs"
+      ]
     }
   ],
   "not_built": [
-    {
-      "id": "key-lifecycle",
-      "priority": "P1",
-      "title": "Key rotation, multi-key trust, revocation",
-      "detail": "Today there is one key under ~/.selo or one SELO_SIGNER_COMMAND. No rotation, no revocation list.",
-      "evidence": []
-    },
     {
       "id": "deploy",
       "priority": "P1",
@@ -170,22 +202,29 @@
     {
       "id": "hosted-verify",
       "priority": "P2",
-      "title": "Hosted verify and receipt query API",
-      "detail": "Verification is local, in the CLI or the browser. There is no server-side verify endpoint and no queryable receipt log.",
+      "title": "Public hosted verify endpoint",
+      "detail": "selo verify serve ships as a self-hostable, loopback-by-default server. No public endpoint is operated by the project; hosting, TLS and abuse controls remain owner-gated.",
       "evidence": []
     },
     {
-      "id": "scitt-profile",
+      "id": "hosted-query-log",
       "priority": "P2",
-      "title": "SCITT / Agent Record profile",
-      "detail": "Receipts export as DSSE and in-toto statements, but there is no published SCITT transparency-service profile or cross-verification.",
+      "title": "Shared queryable receipt log",
+      "detail": "The query API reads a local archive. There is no shared append-only log or cross-organization receipt index.",
+      "evidence": []
+    },
+    {
+      "id": "scitt-registration",
+      "priority": "P2",
+      "title": "SCITT Transparency Service registration",
+      "detail": "Signed Statement export ships. There is no VDS, no registration, and no SCITT Receipt with an inclusion proof in unprotected header 394.",
       "evidence": []
     },
     {
       "id": "crypto-review",
       "priority": "P3",
-      "title": "External review of the Zig Ed25519 kernel",
-      "detail": "RFC 8032 and SHA-256 vectors pass in unit tests. No third-party audit of the WebAssembly verifier.",
+      "title": "External cryptographic review",
+      "detail": "The review pack and cross-language vectors are published. No third party has audited the Zig WASM verifier or the Web Crypto fallback.",
       "evidence": []
     }
   ],
@@ -217,6 +256,13 @@
           "internal/receipt/dsse.go",
           "cmd/selo/cmd_verify.go"
         ]
+      },
+      {
+        "claim": "A revoked signing key fails verification even when its receipt signature is mathematically valid; rotated keys remain valid for historical receipts.",
+        "evidence": [
+          "internal/receipt/truststore.go",
+          "cmd/selo/cmd_verify.go"
+        ]
       }
     ],
     "conditional": [
@@ -225,6 +271,13 @@
         "evidence": [
           "internal/receipt/signer.go",
           "SECURITY.md"
+        ]
+      },
+      {
+        "claim": "A SCITT Signed Statement proves who issued the statement. It is not a SCITT Receipt and does not claim VDS registration, inclusion, or non-equivocation.",
+        "evidence": [
+          "docs/scitt-profile.md",
+          "internal/scitt/statement.go"
         ]
       }
     ],
@@ -248,6 +301,12 @@
         "evidence": [
           "tools/selo-site/src/verify.zig"
         ]
+      },
+      {
+        "gap": "No public hosted verifier or shared receipt log. The verification API must be self-hosted; there is no project-operated endpoint.",
+        "evidence": [
+          "cmd/selo/cmd_verify_serve.go"
+        ]
       }
     ]
   },
@@ -256,19 +315,19 @@
     "headline": "The highest risk is not a missing feature. It is another week of building without a single conversation.",
     "steps": [
       {
-        "label": "1 \u00b7 now",
+        "label": "1 · now",
         "text": "The tracker has 0 rows. Send 10 messages a day for 3 days."
       },
       {
-        "label": "2 \u00b7 gate",
-        "text": "30 sent \u2192 10 calls \u2192 3 real-repo installs \u2192 1 paid pilot or LOI."
+        "label": "2 · gate",
+        "text": "30 sent → 10 calls → 3 real-repo installs → 1 paid pilot or LOI."
       },
       {
-        "label": "3 \u00b7 signal",
-        "text": "\"Can we run this in CI?\" \u2192 build the CI-witness action.yml (P0)."
+        "label": "3 · signal",
+        "text": "\"Can we run this in CI?\" → build the CI-witness action.yml (P0)."
       },
       {
-        "label": "4 \u00b7 no signal",
+        "label": "4 · no signal",
         "text": "Replies without installs: wrong wedge. No replies: wrong channel. No pain: kill."
       }
     ],

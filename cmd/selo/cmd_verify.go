@@ -30,6 +30,11 @@ var (
 	// the gate only means something together with --pubkey; the two are enforced
 	// as a pair (see verifyReceiptStruct).
 	verifyRequireKeySource string
+	// Key lifecycle: a trust store can rotate, retire and revoke keys. Revoked
+	// keys always fail; --require-trusted-signer also rejects keys that were
+	// never pinned in the store.
+	verifyTrustStore     string
+	verifyRequireTrusted bool
 )
 
 var verifyCmd = &cobra.Command{
@@ -49,6 +54,8 @@ func init() {
 	verifyCmd.Flags().StringVar(&verifyRekorKey, "rekor-pubkey", "", "PEM file of the Rekor log's public key, to verify the transparency-log checkpoint signature (ADR-006)")
 	verifyCmd.Flags().BoolVar(&verifyRequireRek, "require-rekor", false, "Fail unless the receipt carries a transparency-log entry verified against --rekor-pubkey")
 	verifyCmd.Flags().StringVar(&verifyRequireKeySource, "require-keysource", "", "Fail unless the receipt's signing key came from the named source (e.g. 'command'). Only 'command' places the signer outside the audited agent's trust domain (ADR-008). key_source is self-asserted, so this must be paired with --pubkey to mean anything.")
+	verifyCmd.Flags().StringVar(&verifyTrustStore, "trust-store", "", "Trust store JSON (default: ~/.selo/trust-store.json when it exists). A revoked signing key always fails verification; rotated keys remain valid for historical receipts.")
+	verifyCmd.Flags().BoolVar(&verifyRequireTrusted, "require-trusted-signer", false, "Fail unless the receipt's signing key is active or rotated in the trust store (a key absent from the store is otherwise reported but accepted).")
 }
 
 // verifyResult is the outcome of verifying a receipt file.
@@ -83,6 +90,11 @@ type verifyResult struct {
 	KeySourceOK     *bool  `json:"key_source_ok,omitempty"`
 	KeySourceState  string `json:"key_source_state,omitempty"` // OK | UNVERIFIED | FAILED | ABSENT | SKIPPED
 	KeySourceReason string `json:"key_source_reason,omitempty"`
+
+	// Key lifecycle (trust store). Revoked keys are always a hard failure.
+	KeyTrustOK     *bool  `json:"key_trust_ok,omitempty"`
+	KeyTrustState  string `json:"key_trust_state,omitempty"` // ACTIVE | ROTATED | REVOKED | UNKNOWN | SKIPPED
+	KeyTrustReason string `json:"key_trust_reason,omitempty"`
 
 	// Trusted timestamp (ADR-005). TimestampOK is nil unless the receipt
 	// carries a timestamp we actually evaluated.
@@ -193,6 +205,38 @@ func isDSSEEnvelope(data []byte) bool {
 	return probe.PayloadType != "" && probe.Payload != ""
 }
 
+// verifyOptions is the explicit form of every verification gate. Keeping it
+// separate from the CLI globals lets the HTTP verifier serve concurrent
+// requests without mutating shared flag state.
+type verifyOptions struct {
+	repoPath             string
+	wantAnchor           bool
+	pinnedPubKey         string
+	tsaCA                string
+	requireTSA           bool
+	rekorKey             string
+	requireRekor         bool
+	requireKeySource     string
+	trustStore           string
+	requireTrustedSigner bool
+}
+
+// currentVerifyOptions snapshots the CLI flags into an explicit options value.
+func currentVerifyOptions(repoPath string, wantAnchor bool, pinnedPubKey string) verifyOptions {
+	return verifyOptions{
+		repoPath:             repoPath,
+		wantAnchor:           wantAnchor,
+		pinnedPubKey:         pinnedPubKey,
+		tsaCA:                verifyTSACA,
+		requireTSA:           verifyRequireTSA,
+		rekorKey:             verifyRekorKey,
+		requireRekor:         verifyRequireRek,
+		requireKeySource:     verifyRequireKeySource,
+		trustStore:           verifyTrustStore,
+		requireTrustedSigner: verifyRequireTrusted,
+	}
+}
+
 // verifyReceiptFile loads and verifies a receipt or an in-toto/DSSE attestation.
 // It never returns an error: I/O and parse failures are reported as an invalid
 // result with a reason, so the caller can print the output and exit non-zero.
@@ -208,10 +252,15 @@ func verifyReceiptFile(path, repoPath string, wantAnchor bool, pinnedPubKey stri
 			Format:         "receipt",
 		}
 	}
-	if isDSSEEnvelope(data) {
-		return verifyEnvelope(data, path, repoPath, wantAnchor, pinnedPubKey)
-	}
+	return verifyReceiptBytes(data, path, currentVerifyOptions(repoPath, wantAnchor, pinnedPubKey))
+}
 
+// verifyReceiptBytes verifies receipt JSON supplied by a caller (file, API
+// request, or test). The path is only used for reporting.
+func verifyReceiptBytes(data []byte, path string, opts verifyOptions) *verifyResult {
+	if isDSSEEnvelope(data) {
+		return verifyEnvelope(data, path, opts)
+	}
 	res := &verifyResult{
 		Errors:         []string{},
 		HashState:      "MISSING",
@@ -227,14 +276,14 @@ func verifyReceiptFile(path, repoPath string, wantAnchor bool, pinnedPubKey stri
 		res.Errors = append(res.Errors, fmt.Sprintf("malformed receipt JSON: %v", err))
 		return res
 	}
-	verifyReceiptStruct(&r, res, repoPath, wantAnchor, pinnedPubKey)
+	verifyReceiptStruct(&r, res, opts)
 	finalizeResult(res, true)
 	return res
 }
 
 // verifyEnvelope verifies a DSSE-wrapped in-toto attestation: the envelope
 // signature over the PAE, then the inner receipt's own hash and signature.
-func verifyEnvelope(data []byte, path, repoPath string, wantAnchor bool, pinnedPubKey string) *verifyResult {
+func verifyEnvelope(data []byte, path string, opts verifyOptions) *verifyResult {
 	res := &verifyResult{
 		Errors:         []string{},
 		HashState:      "MISSING",
@@ -275,7 +324,7 @@ func verifyEnvelope(data []byte, path, repoPath string, wantAnchor bool, pinnedP
 	// self-consistency only (the same caveat as an unpinned receipt).
 	dsseOK := false
 	signerKey := ""
-	if k, ok := pinnedKeyMaterial(pinnedPubKey); ok {
+	if k, ok := pinnedKeyMaterial(opts.pinnedPubKey); ok {
 		signerKey = k
 	} else if r.PublicKey != "" {
 		signerKey = r.PublicKey
@@ -301,15 +350,85 @@ func verifyEnvelope(data []byte, path, repoPath string, wantAnchor bool, pinnedP
 	}
 
 	// Inner receipt: content hash + signature + pinning + anchor + trust domain.
-	verifyReceiptStruct(&r, res, repoPath, wantAnchor, pinnedPubKey)
+	verifyReceiptStruct(&r, res, opts)
 	finalizeResult(res, dsseOK)
 	return res
+}
+
+// loadVerifyTrustStore loads the configured store. An explicitly requested
+// store that does not exist is an error; the default store may be absent, in
+// which case verification falls back to the existing pinned-key behavior.
+func loadVerifyTrustStore(configured string) (*receipt.TrustStore, error) {
+	path := strings.TrimSpace(configured)
+	explicit := path != ""
+	if path == "" {
+		path = receipt.DefaultTrustStorePath()
+	}
+	if _, err := os.Stat(path); err != nil {
+		if os.IsNotExist(err) && !explicit {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("trust store %s: %w", path, err)
+	}
+	return receipt.LoadTrustStore(path)
+}
+
+// evaluateKeyTrust applies the key lifecycle. Revocation is absolute: even a
+// receipt whose signature is mathematically valid must fail once its key is
+// revoked. Rotation is not: old receipts stay verifiable, which is why a
+// rotated key is reported as such rather than rejected.
+func evaluateKeyTrust(r *receipt.ForgeReceipt, res *verifyResult, opts verifyOptions) {
+	s, err := loadVerifyTrustStore(opts.trustStore)
+	if err != nil {
+		f := false
+		res.KeyTrustOK = &f
+		res.KeyTrustState = "SKIPPED"
+		res.Errors = append(res.Errors, fmt.Sprintf("trust store: %v", err))
+		return
+	}
+	if s == nil || len(s.Keys) == 0 {
+		res.KeyTrustState = "SKIPPED"
+		if opts.requireTrustedSigner {
+			f := false
+			res.KeyTrustOK = &f
+			res.KeyTrustState = strings.ToUpper(receipt.TrustStateUnknown)
+			res.Errors = append(res.Errors, "--require-trusted-signer: the trust store has no keys")
+		}
+		return
+	}
+	state, k, err := s.Evaluate(r.PublicKey)
+	if err != nil {
+		f := false
+		res.KeyTrustOK = &f
+		res.KeyTrustState = strings.ToUpper(state)
+		res.KeyTrustReason = err.Error()
+		res.Errors = append(res.Errors, err.Error())
+		return
+	}
+	res.KeyTrustState = strings.ToUpper(state)
+	if k.Label != "" {
+		res.KeyTrustReason = k.Label
+	}
+	ok := true
+	switch state {
+	case receipt.TrustStateActive, receipt.TrustStateRotated:
+	case receipt.TrustStateUnknown:
+		if opts.requireTrustedSigner {
+			ok = false
+			res.KeyTrustReason = "signing key is not in the trust store"
+			res.Errors = append(res.Errors, "--require-trusted-signer: signing key is not in the trust store")
+		}
+	default:
+		ok = false
+		res.Errors = append(res.Errors, fmt.Sprintf("unknown trust state %q", state))
+	}
+	res.KeyTrustOK = &ok
 }
 
 // verifyReceiptStruct runs the receipt-level checks (content hash, signature,
 // signer pinning, optional anchor, optional trust-domain gate) and fills res.
 // It does not set res.Valid.
-func verifyReceiptStruct(r *receipt.ForgeReceipt, res *verifyResult, repoPath string, wantAnchor bool, pinnedPubKey string) {
+func verifyReceiptStruct(r *receipt.ForgeReceipt, res *verifyResult, opts verifyOptions) {
 	res.ReceiptID = r.ReceiptID
 	res.Verdict = r.Verdict
 	res.KeyMode = r.KeyMode
@@ -352,9 +471,9 @@ func verifyReceiptStruct(r *receipt.ForgeReceipt, res *verifyResult, repoPath st
 
 	// 3. Signer pinning (the actual provenance guarantee).
 	res.Provenance = "UNPINNED_UNKNOWN"
-	if pinnedPubKey != "" {
+	if opts.pinnedPubKey != "" {
 		res.PubKeyPinned = true
-		pinnedFP, perr := resolvePinnedFingerprint(pinnedPubKey)
+		pinnedFP, perr := resolvePinnedFingerprint(opts.pinnedPubKey)
 		fp, fperr := receipt.PublicKeyFingerprint(r.PublicKey)
 		match := false
 		if perr == nil && fperr == nil && pinnedFP == fp {
@@ -380,6 +499,9 @@ func verifyReceiptStruct(r *receipt.ForgeReceipt, res *verifyResult, repoPath st
 		}
 	}
 
+	// 3a. Key lifecycle: a revoked key fails even a valid signature.
+	evaluateKeyTrust(r, res, opts)
+
 	// 3b. Signer trust domain (ADR-008). The signing side can keep the key out
 	// of the agent's process via the 'command' backend; this gate makes that
 	// choice checkable. A receipt signed by a key the agent itself could read
@@ -390,7 +512,7 @@ func verifyReceiptStruct(r *receipt.ForgeReceipt, res *verifyResult, repoPath st
 	// reported but not required.
 	res.KeySourceState = receipt.KeySourceStateSkipped
 	switch {
-	case verifyRequireKeySource != "" && pinnedPubKey == "":
+	case opts.requireKeySource != "" && opts.pinnedPubKey == "":
 		// Fail closed. key_source is self-asserted, so without a pinned key the
 		// gate cannot tell a real external signer from a receipt that merely
 		// claims one: anyone holding a signing key can sign a receipt labelled
@@ -399,11 +521,11 @@ func verifyReceiptStruct(r *receipt.ForgeReceipt, res *verifyResult, repoPath st
 		f := false
 		res.KeySourceOK = &f
 		res.KeySourceState = receipt.KeySourceStateFailed
-		res.Errors = append(res.Errors, fmt.Sprintf("--require-keysource=%s needs --pubkey: key_source is self-asserted, so the gate alone cannot detect a falsely labelled signer", verifyRequireKeySource))
-	case verifyRequireKeySource == "" && r.KeySource == "":
+		res.Errors = append(res.Errors, fmt.Sprintf("--require-keysource=%s needs --pubkey: key_source is self-asserted, so the gate alone cannot detect a falsely labelled signer", opts.requireKeySource))
+	case opts.requireKeySource == "" && r.KeySource == "":
 		// No gate was requested, so a missing source is reported, not fatal.
 		res.KeySourceState = receipt.KeySourceStateAbsent
-	case verifyRequireKeySource == "":
+	case opts.requireKeySource == "":
 		res.KeySourceState = receipt.KeySourceStateUnverified
 		res.KeySourceReason = "no --require-keysource given: the source is reported but not gated"
 	case r.KeySource == "":
@@ -415,8 +537,8 @@ func verifyReceiptStruct(r *receipt.ForgeReceipt, res *verifyResult, repoPath st
 		f := false
 		res.KeySourceOK = &f
 		res.KeySourceState = receipt.KeySourceStateAbsent
-		res.Errors = append(res.Errors, fmt.Sprintf("--require-keysource=%s: receipt records no key_source, so the signer cannot be shown to sit outside the agent's trust domain; a missing field is not compliance", verifyRequireKeySource))
-	case r.KeySource == verifyRequireKeySource:
+		res.Errors = append(res.Errors, fmt.Sprintf("--require-keysource=%s: receipt records no key_source, so the signer cannot be shown to sit outside the agent's trust domain; a missing field is not compliance", opts.requireKeySource))
+	case r.KeySource == opts.requireKeySource:
 		ok := true
 		res.KeySourceOK = &ok
 		res.KeySourceState = receipt.KeySourceStateOK
@@ -424,11 +546,11 @@ func verifyReceiptStruct(r *receipt.ForgeReceipt, res *verifyResult, repoPath st
 		f := false
 		res.KeySourceOK = &f
 		res.KeySourceState = receipt.KeySourceStateFailed
-		res.Errors = append(res.Errors, fmt.Sprintf("--require-keysource=%s: receipt was signed by key source %q, which shares the agent's trust domain", verifyRequireKeySource, r.KeySource))
+		res.Errors = append(res.Errors, fmt.Sprintf("--require-keysource=%s: receipt was signed by key source %q, which shares the agent's trust domain", opts.requireKeySource, r.KeySource))
 	}
 
 	// 4. Anchor: only checked when requested; otherwise skipped and ignored.
-	if wantAnchor {
+	if opts.wantAnchor {
 		anchorFail := func(reason string) {
 			f := false
 			res.AnchorOK = &f
@@ -441,7 +563,7 @@ func verifyReceiptStruct(r *receipt.ForgeReceipt, res *verifyResult, repoPath st
 		case len(r.ReceiptHash) < 12:
 			anchorFail("anchor verification failed: receipt hash too short")
 		default:
-			ok, aerr := receipt.VerifyAnchor(repoPath, r.ReceiptHash)
+			ok, aerr := receipt.VerifyAnchor(opts.repoPath, r.ReceiptHash)
 			if aerr != nil {
 				anchorFail(fmt.Sprintf("anchor verification failed: %v", aerr))
 			} else if ok {
@@ -474,8 +596,8 @@ func verifyReceiptStruct(r *receipt.ForgeReceipt, res *verifyResult, repoPath st
 			res.Errors = append(res.Errors, "timestamp cannot be checked: receipt has no content hash")
 		default:
 			var roots *x509.CertPool
-			if verifyTSACA != "" {
-				p, perr := receipt.LoadTSARoots(verifyTSACA)
+			if opts.tsaCA != "" {
+				p, perr := receipt.LoadTSARoots(opts.tsaCA)
 				if perr != nil {
 					f := false
 					res.TimestampOK = &f
@@ -502,7 +624,7 @@ func verifyReceiptStruct(r *receipt.ForgeReceipt, res *verifyResult, repoPath st
 	}
 	// --require-tsa turns any timestamp short of verified-against-a-trusted-TSA
 	// into a failure, so a caller can gate on L3 instead of reading prose.
-	if verifyRequireTSA && res.TimestampState != receipt.TimestampStateOK {
+	if opts.requireTSA && res.TimestampState != receipt.TimestampStateOK {
 		f := false
 		res.TimestampOK = &f
 		res.TimestampState = receipt.TimestampStateFailed
@@ -526,8 +648,8 @@ func verifyReceiptStruct(r *receipt.ForgeReceipt, res *verifyResult, repoPath st
 			res.TransparencyReason = r.Transparency.Reason
 		default:
 			var logKey string
-			if verifyRekorKey != "" {
-				k, kerr := receipt.LoadRekorPublicKey(verifyRekorKey)
+			if opts.rekorKey != "" {
+				k, kerr := receipt.LoadRekorPublicKey(opts.rekorKey)
 				if kerr != nil {
 					f := false
 					res.TransparencyOK = &f
@@ -552,7 +674,7 @@ func verifyReceiptStruct(r *receipt.ForgeReceipt, res *verifyResult, repoPath st
 			}
 		}
 	}
-	if verifyRequireRek && res.TransparencyState != receipt.TransparencyStateOK {
+	if opts.requireRekor && res.TransparencyState != receipt.TransparencyStateOK {
 		f := false
 		res.TransparencyOK = &f
 		res.TransparencyState = receipt.TransparencyStateFailed
@@ -567,7 +689,8 @@ func finalizeResult(res *verifyResult, extraOK bool) {
 	tsOK := res.TimestampOK == nil || *res.TimestampOK
 	trOK := res.TransparencyOK == nil || *res.TransparencyOK
 	ksOK := res.KeySourceOK == nil || *res.KeySourceOK
-	res.Valid = res.HashOK && res.SignatureOK && pinOK && extraOK && tsOK && trOK && ksOK &&
+	ktOK := res.KeyTrustOK == nil || *res.KeyTrustOK
+	res.Valid = res.HashOK && res.SignatureOK && pinOK && extraOK && tsOK && trOK && ksOK && ktOK &&
 		(res.AnchorOK == nil || *res.AnchorOK)
 }
 
@@ -615,6 +738,12 @@ func printVerifyResult(res *verifyResult) {
 		}
 	}
 	fmt.Printf("Provenance: %s\n", res.Provenance)
+	if res.KeyTrustState != "" {
+		fmt.Printf("Key trust:  %s\n", res.KeyTrustState)
+		if res.KeyTrustReason != "" {
+			fmt.Printf("            %s\n", res.KeyTrustReason)
+		}
+	}
 	if !res.PubKeyPinned {
 		fmt.Printf("⚠️  Provenance NOT pinned: this receipt is internally consistent but Selo cannot prove who signed it. Re-run with --pubkey <fingerprint|file> to confirm the signer.\n")
 	}

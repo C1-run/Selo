@@ -288,8 +288,18 @@ documentation issue and an ordinary issue is fine.
    action. (`sigstore/cosign-installer` cannot install cosign v3.x: it fetches the
    legacy `cosign-linux-amd64.sig` asset, which v3.x no longer publishes.)
 
+## Key lifecycle
+
+Since v0.10.0 a verifier can maintain `~/.selo/trust-store.json` with multiple
+pinned public keys. `selo verify` loads it automatically when present:
+rotation marks an old key `rotated` (historical receipts still verify), while
+revocation marks a key `revoked` (every receipt signed by that key fails, even
+with a valid signature). `--require-trusted-signer` additionally rejects keys
+absent from the store. The trust store is verifier-side configuration; it does
+not rotate a signing key by itself and does not revoke a key at the signer.
+
 ## Supported versions
 
-`0.9.x` is the current supported line. It is an alpha: expect breaking changes,
+`0.10.x` is the current supported line. It is an alpha: expect breaking changes,
 incomplete checks, and behavior that moves between minor releases. Reports
 against anything older, or against a fork, are out of scope.

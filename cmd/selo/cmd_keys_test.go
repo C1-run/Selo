@@ -47,3 +47,67 @@ func TestKeysGenerateAndPub(t *testing.T) {
 		t.Errorf("pub = %q, want %q", strings.TrimSpace(got), wantPub)
 	}
 }
+
+func TestKeysTrustListRevokeRotate(t *testing.T) {
+	prevPath, prevTrustLabel, prevRevokeReason, prevRotateLabel := keysStorePath, keysTrustLabel, keysRevokeCause, keysRotateLabel
+	defer func() {
+		keysStorePath, keysTrustLabel, keysRevokeCause, keysRotateLabel = prevPath, prevTrustLabel, prevRevokeReason, prevRotateLabel
+	}()
+
+	storePath := filepath.Join(t.TempDir(), "trust-store.json")
+	keysStorePath = storePath
+	keysTrustLabel = "first"
+	keysRevokeCause = ""
+	keysRotateLabel = "second"
+
+	_, pub1, _, err := receipt.GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, pub2, _, err := receipt.GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := runKeysTrust(nil, []string{pub1}); err != nil {
+		t.Fatalf("trust: %v", err)
+	}
+	listed := captureStdout(t, func() {
+		if err := runKeysList(nil, nil); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if !strings.Contains(listed, "active") || !strings.Contains(listed, "first") {
+		t.Fatalf("list output missing active key:\n%s", listed)
+	}
+
+	fp1, err := receipt.PublicKeyFingerprint(pub1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keysRevokeCause = "test revocation"
+	if err := runKeysRevoke(nil, []string{fp1[:8]}); err != nil {
+		t.Fatalf("revoke: %v", err)
+	}
+	s, err := receipt.LoadTrustStore(storePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state, _, err := s.Evaluate(pub1); err == nil || state != receipt.TrustStateRevoked {
+		t.Fatalf("state after revoke = %s, %v", state, err)
+	}
+
+	if err := runKeysRotate(nil, []string{pub2}); err != nil {
+		t.Fatalf("rotate: %v", err)
+	}
+	s, err = receipt.LoadTrustStore(storePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state, _, err := s.Evaluate(pub2); err != nil || state != receipt.TrustStateActive {
+		t.Fatalf("new key state = %s, %v", state, err)
+	}
+	if state, _, err := s.Evaluate(pub1); err == nil || state != receipt.TrustStateRevoked {
+		t.Fatalf("revoked key must stay revoked after rotate: %s, %v", state, err)
+	}
+}

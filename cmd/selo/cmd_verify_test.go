@@ -118,6 +118,102 @@ func setVerifyFlags(t *testing.T, tsaCA string, requireTSA bool, rekorKey string
 	})
 }
 
+func setTrustVerifyFlags(t *testing.T, store string, requireTrusted bool) {
+	t.Helper()
+	prevStore, prevRequire := verifyTrustStore, verifyRequireTrusted
+	verifyTrustStore, verifyRequireTrusted = store, requireTrusted
+	t.Cleanup(func() {
+		verifyTrustStore, verifyRequireTrusted = prevStore, prevRequire
+	})
+}
+
+func writeTrustStoreFile(t *testing.T, s *receipt.TrustStore) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "trust-store.json")
+	if err := receipt.SaveTrustStore(path, s); err != nil {
+		t.Fatalf("save trust store: %v", err)
+	}
+	return path
+}
+
+func TestVerifyTrustStoreRevocationFailsHistoricalReceipt(t *testing.T) {
+	r := signedVerifyTestReceipt(t)
+	path := writeVerifyTestReceipt(t, &r)
+	s := receipt.NewTrustStore()
+	if _, err := s.Add(r.PublicKey, "primary", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	storePath := writeTrustStoreFile(t, s)
+	setTrustVerifyFlags(t, storePath, false)
+
+	if res := verifyReceiptFile(path, ".", false, ""); !res.Valid {
+		t.Fatalf("active key should verify: %#v", res)
+	} else if res.KeyTrustState != strings.ToUpper(receipt.TrustStateActive) {
+		t.Fatalf("key trust state = %s", res.KeyTrustState)
+	}
+
+	fp, err := receipt.PublicKeyFingerprint(r.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Revoke(fp, "key exposed", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := receipt.SaveTrustStore(storePath, s); err != nil {
+		t.Fatal(err)
+	}
+	res := verifyReceiptFile(path, ".", false, "")
+	if res.Valid {
+		t.Fatal("revoked key must invalidate an otherwise valid receipt")
+	}
+	if res.KeyTrustState != strings.ToUpper(receipt.TrustStateRevoked) {
+		t.Fatalf("key trust state = %s, want REVOKED", res.KeyTrustState)
+	}
+}
+
+func TestVerifyTrustStoreRotationKeepsHistoricalReceiptValid(t *testing.T) {
+	r := signedVerifyTestReceipt(t)
+	path := writeVerifyTestReceipt(t, &r)
+	s := receipt.NewTrustStore()
+	if _, err := s.Add(r.PublicKey, "old", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	_, newPub, _, err := receipt.GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Rotate(newPub, "new", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	setTrustVerifyFlags(t, writeTrustStoreFile(t, s), true)
+
+	res := verifyReceiptFile(path, ".", false, "")
+	if !res.Valid {
+		t.Fatalf("rotated key should still verify historical receipts: %#v", res)
+	}
+	if res.KeyTrustState != strings.ToUpper(receipt.TrustStateRotated) {
+		t.Fatalf("key trust state = %s, want ROTATED", res.KeyTrustState)
+	}
+}
+
+func TestVerifyRequireTrustedSignerRejectsUnknownKey(t *testing.T) {
+	r := signedVerifyTestReceipt(t)
+	path := writeVerifyTestReceipt(t, &r)
+	store := writeTrustStoreFile(t, receipt.NewTrustStore())
+	setTrustVerifyFlags(t, store, false)
+	if res := verifyReceiptFile(path, ".", false, ""); !res.Valid {
+		t.Fatalf("unknown key is allowed without the gate: %#v", res)
+	}
+	verifyRequireTrusted = true
+	res := verifyReceiptFile(path, ".", false, "")
+	if res.Valid {
+		t.Fatal("--require-trusted-signer must reject a key absent from the store")
+	}
+	if res.KeyTrustState != strings.ToUpper(receipt.TrustStateUnknown) {
+		t.Fatalf("key trust state = %s, want UNKNOWN", res.KeyTrustState)
+	}
+}
+
 // TestVerifyTimestampAndTransparencyStates covers the ADR-005/ADR-006 gates:
 // absence is reported but not fatal unless required, and a recorded absence is
 // surfaced with its reason rather than silently ignored.

@@ -57,5 +57,7 @@ echo "== public site tests"
 BASE_URL="$base" node "$here/public.test.mjs" || status=1
 echo "== internal pages tests"
 BASE_URL="$base" node "$here/internal.test.mjs" || status=1
+echo "== cross-language crypto vectors"
+BASE_URL="$base" node "$here/crypto.test.mjs" || status=1
 
 exit "$status"
