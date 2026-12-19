@@ -62,6 +62,7 @@ cd "$SB"
 SELO_SIGNING_KEY="$(cat "$SB/signing-key")" \
   "$SELO" --config config/selo.yaml run \
        --repo "$SB" --forbidden-files .env --max-minutes 1 \
+       --allow-file-signer \
        "add a login helper (scripted offender — violates on purpose)" || true
 
 R="$(ls "$SB"/runs/*/receipt.json | head -1)"
