@@ -6,6 +6,21 @@ for an early project — breaking config or receipt-schema changes bump the mino
 
 ## [Unreleased]
 
+## [0.9.0] — 2026-12-20
+
+### Changed
+
+- **The default signer is now outside the agent's trust domain.** `selo run`
+  fails closed unless `SELO_SIGNER=command` is configured: a file or keychain
+  key lives where a YOLO agent can read it, so a receipt signed with it is only
+  attribution evidence (ADR-008). Local work can opt down explicitly with
+  `--allow-file-signer` (attribution-only) or `--dev` (ephemeral, stamped in
+  the receipt). Projects can pin the policy with `forge.signer_policy:
+  isolated|attributable` in `config/selo.yaml`; `selo init` writes `isolated`.
+  `selo yolo` propagates its `--allow-file-signer` acknowledgement to the run
+  policy, so it is not gated twice.
+
+
 ## [0.8.2] — 2026-12-19
 
 ### Added

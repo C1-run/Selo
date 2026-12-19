@@ -1,6 +1,6 @@
 {
   "updated": "2026-12-19",
-  "version": "0.8.2",
+  "version": "0.9.0",
   "stage": "pre-PMF: design-partner search",
   "summary": "Selo is a signing layer for what AI coding agents do: policy checks before a change is accepted, and a signed receipt anyone can verify offline afterwards. This page lists what ships, what does not exist yet, what the security claims actually guarantee, and what is urgent.",
   "demand": {
@@ -140,19 +140,19 @@
         "action.yml",
         ".github/workflows/ci-witness.yml"
       ]
+    },
+    {
+      "id": "signer-isolation-default",
+      "title": "External signer by default",
+      "detail": "selo run fails closed unless SELO_SIGNER=command is configured; --allow-file-signer and --dev are explicit opt-outs, and forge.signer_policy pins the policy in config.",
+      "evidence": [
+        "cmd/selo/cmd_run.go",
+        "cmd/selo/cmd_init.go",
+        "cmd/selo/cmd_run_test.go"
+      ]
     }
   ],
   "not_built": [
-    {
-      "id": "signer-isolation-default",
-      "priority": "P0",
-      "title": "Default signer outside the agent's reach",
-      "detail": "The file backend keeps ~/.selo/signing-key on the agent host; keychain/command exist but are opt-in. Make an external signer the default so a YOLO receipt is not merely self-attested.",
-      "evidence": [
-        "internal/receipt/signer.go",
-        "internal/receipt/keychain.go"
-      ]
-    },
     {
       "id": "key-lifecycle",
       "priority": "P1",
@@ -234,12 +234,6 @@
         "evidence": [
           "internal/containment/containment.go",
           "cmd/selo/main.go"
-        ]
-      },
-      {
-        "gap": "Key isolation is procedural. With the file backend, or any agent with host access, the agent can read the key or invoke the signer command.",
-        "evidence": [
-          "internal/receipt/signer.go"
         ]
       },
       {

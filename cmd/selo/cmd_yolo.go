@@ -78,8 +78,10 @@ test-integrity checks and signs a receipt.
 Trust boundary (read this before using it):
   - The agent has the full privileges of your user account. Selo does NOT
     provide an OS sandbox; containment is a git worktree only.
-  - With the default file signer the key at ~/.selo/signing-key is readable by
-    the agent. That is attribution, not enforceable non-repudiation.
+  - With the file signer (opt-in via --allow-file-signer) the key at
+    ~/.selo/signing-key is readable by the agent. That is attribution, not
+    enforceable non-repudiation. selo run itself requires an external signer
+    by default; YOLO inherits that policy unless you acknowledge the downgrade.
   - Use --signer command (SELO_SIGNER_COMMAND + SELO_SIGNER_PUBKEY) or
     --signer keychain so the signing key is outside the agent's reach, then
     verify with: selo verify --pubkey <pinned> --require-keysource=command
@@ -162,9 +164,9 @@ Examples:
 			return nil
 		}
 
-		oldCfg, oldRepo, oldCommands, oldForbidden, oldMinutes, oldSigner, oldDev := globalCfgFile, runRepo, runCommands, runForbiddenFiles, runMaxMinutes, runSigner, runDev
+		oldCfg, oldRepo, oldCommands, oldForbidden, oldMinutes, oldSigner, oldDev, oldAllow, oldPolicy := globalCfgFile, runRepo, runCommands, runForbiddenFiles, runMaxMinutes, runSigner, runDev, runAllowFileSigner, runSignerPolicy
 		defer func() {
-			globalCfgFile, runRepo, runCommands, runForbiddenFiles, runMaxMinutes, runSigner, runDev = oldCfg, oldRepo, oldCommands, oldForbidden, oldMinutes, oldSigner, oldDev
+			globalCfgFile, runRepo, runCommands, runForbiddenFiles, runMaxMinutes, runSigner, runDev, runAllowFileSigner, runSignerPolicy = oldCfg, oldRepo, oldCommands, oldForbidden, oldMinutes, oldSigner, oldDev, oldAllow, oldPolicy
 		}()
 		globalCfgFile = cfgRel
 		runRepo = baseDir
@@ -173,6 +175,8 @@ Examples:
 		runMaxMinutes = yoloMaxMinutes
 		runSigner = signer
 		runDev = false
+		runAllowFileSigner = yoloAllowFileSigner
+		runSignerPolicy = "" // inherit the config policy (isolated by default)
 
 		if err := runRunCmd(cmd, []string{goal}); err != nil {
 			return err
@@ -186,7 +190,7 @@ func init() {
 	yoloCmd.Flags().StringVar(&yoloAgent, "agent", "claude", "agent to run: claude, codex, or opencode")
 	yoloCmd.Flags().StringVar(&yoloCommand, "command", "", "explicit agent binary path (uses Claude-style flags)")
 	yoloCmd.Flags().StringVar(&yoloSigner, "signer", "", "signing backend: file, keychain, or command (default: SELO_SIGNER or file)")
-	yoloCmd.Flags().BoolVar(&yoloAllowFileSigner, "allow-file-signer", false, "acknowledge that the default file signer is readable by the agent (attribution only)")
+	yoloCmd.Flags().BoolVar(&yoloAllowFileSigner, "allow-file-signer", false, "acknowledge that the file signer is readable by the agent (attribution only)")
 	yoloCmd.Flags().StringArrayVar(&yoloCommands, "commands", nil, "commands to run after the agent (repeatable)")
 	yoloCmd.Flags().StringArrayVar(&yoloForbiddenFiles, "forbidden-files", nil, "files the agent must not modify (repeatable)")
 	yoloCmd.Flags().IntVar(&yoloMaxMinutes, "max-minutes", 30, "maximum agent runtime in minutes")

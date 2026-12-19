@@ -3,7 +3,7 @@
 > Generated from `landing/status.json` by `tools/selo-site/gen-status.mjs`.
 > Do not edit by hand: edit the JSON, then run `node tools/selo-site/gen-status.mjs`.
 
-Updated: 2026-12-19 · Version: v0.8.2 · Stage: pre-PMF: design-partner search
+Updated: 2026-12-19 · Version: v0.9.0 · Stage: pre-PMF: design-partner search
 
 Selo is a signing layer for what AI coding agents do: policy checks before a change is accepted, and a signed receipt anyone can verify offline afterwards. This page lists what ships, what does not exist yet, what the security claims actually guarantee, and what is urgent.
 
@@ -31,12 +31,12 @@ Kill gate at day 90: three external teams with written compliance willingness. T
 - **MCP over HTTP/SSE** — selo mcp serve-http: JSON-RPC POST and SSE stream on loopback by default; bearer token required off-loopback, explicit CORS allowlist, 1 MiB body cap. Evidence: `internal/mcpserver/sse.go`, `cmd/selo/cmd_mcp.go`, `cmd/selo/cmd_mcp_test.go`
 - **One-command YOLO wrapper** — selo yolo runs Claude Code, Codex, or OpenCode with permission prompts disabled inside selo run's worktree; file signer refused unless explicitly acknowledged. Evidence: `cmd/selo/cmd_yolo.go`, `cmd/selo/cmd_yolo_test.go`, `internal/runner/runner.go`
 - **CI-witness signer** — selo receipt witness re-verifies the receipt and recomputes the diff from git; action.yml + workflow_run cosign-sign the statement with the workflow OIDC identity. Evidence: `cmd/selo/cmd_witness.go`, `action.yml`, `.github/workflows/ci-witness.yml`
+- **External signer by default** — selo run fails closed unless SELO_SIGNER=command is configured; --allow-file-signer and --dev are explicit opt-outs, and forge.signer_policy pins the policy in config. Evidence: `cmd/selo/cmd_run.go`, `cmd/selo/cmd_init.go`, `cmd/selo/cmd_run_test.go`
 
 ## Not built
 
 | Priority | Item | Detail |
 | --- | --- | --- |
-| P0 | Default signer outside the agent's reach | The file backend keeps ~/.selo/signing-key on the agent host; keychain/command exist but are opt-in. Make an external signer the default so a YOLO receipt is not merely self-attested. |
 | P1 | Key rotation, multi-key trust, revocation | Today there is one key under ~/.selo or one SELO_SIGNER_COMMAND. No rotation, no revocation list. |
 | P1 | Deploy the new site | selo.c1.run still serves the old single-page site. landing/ changes are not live yet (Cloudflare, owner). |
 | P2 | Hosted verify and receipt query API | Verification is local, in the CLI or the browser. There is no server-side verify endpoint and no queryable receipt log. |
@@ -59,7 +59,6 @@ Kill gate at day 90: three external teams with written compliance willingness. T
 ### Gaps
 
 - No OS sandbox. Containment is a git worktree only; docker and local strategies are refused. Selo limits what is accepted and recorded, not what the agent executes.
-- Key isolation is procedural. With the file backend, or any agent with host access, the agent can read the key or invoke the signer command.
 - Timestamps and Rekor are opt-in follow-up commands, not part of selo run. Offline runs record Timestamp: ABSENT.
 - The Zig WebAssembly verifier kernel is unaudited, and the project has a single maintainer.
 

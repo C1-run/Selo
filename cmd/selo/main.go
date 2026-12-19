@@ -65,9 +65,14 @@ type Config struct {
 		// restores the recording-only behavior: the receipt still records
 		// commands_ok / command_exit_codes, but the verdict keys off the
 		// agent's exit code as before.
-		RequireCommandsPass bool         `yaml:"require_commands_pass"`
-		Runner              RunnerConfig `yaml:"runner"`
-		OpenCode            struct {
+		RequireCommandsPass bool `yaml:"require_commands_pass"`
+		// SignerPolicy controls whether selo run accepts a signer that lives in
+		// the agent's trust domain. Default is "isolated" (ADR-008): only the
+		// external `command` backend satisfies it. "attributable" permits
+		// file/keychain signing and is an explicit, visible downgrade.
+		SignerPolicy string       `yaml:"signer_policy"`
+		Runner       RunnerConfig `yaml:"runner"`
+		OpenCode     struct {
 			Model                      string   `yaml:"model"`
 			Agent                      string   `yaml:"agent"`
 			ServeTimeout               int      `yaml:"serve_timeout"`
@@ -1354,6 +1359,11 @@ func validateConfig(cfg *Config) error {
 	default:
 		return fmt.Errorf("runner.mode %q is not recognized; valid modes are %v", cfg.Forge.Runner.Mode, validRunnerModes)
 	}
+	switch strings.ToLower(strings.TrimSpace(cfg.Forge.SignerPolicy)) {
+	case "", signerPolicyIsolated, signerPolicyAttributable:
+	default:
+		return fmt.Errorf("signer_policy %q is not recognized (use %q or %q)", cfg.Forge.SignerPolicy, signerPolicyIsolated, signerPolicyAttributable)
+	}
 	return nil
 }
 
@@ -1428,6 +1438,9 @@ func loadConfig(configPath string, baseDir string) *Config {
 	// require_commands_pass: false in the config file still wins, while an
 	// absent key inherits the new default.
 	cfg.Forge.RequireCommandsPass = true
+	// ADR-008: the default signer policy requires a signer outside the agent's
+	// trust domain. An explicit signer_policy: attributable in config opts down.
+	cfg.Forge.SignerPolicy = signerPolicyIsolated
 	cfg.Forge.Notify = "stdout"
 	cfg.Forge.NotifyConfig.Mode = "stdout"
 	cfg.Forge.NotifyConfig.TimeoutSeconds = 5

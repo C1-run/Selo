@@ -116,6 +116,9 @@ SELO_SIGNER_PUBKEY=<base64> selo yolo "fix the login bug" --agent claude
 # Local experiment: attribution only, explicitly acknowledged
 selo yolo "add a health endpoint" --agent codex --allow-file-signer
 
+# Same downgrade for a plain run:
+selo run "add a health endpoint" --allow-file-signer
+
 # See what it would run without running it
 selo yolo "refactor X" --agent opencode --dry-run
 ```
@@ -176,7 +179,7 @@ then rerun. Installation may bootstrap cosign and prompt for sudo.
 <details>
 <summary><strong>Full v0.8 capability &amp; threat-model reference (ADRs, TSA, Rekor, in-toto/DSSE)</strong></summary>
 
-### What works in v0.8
+### What works in v0.9
 
 | Capability | Status in v0.8 |
 |---|---|
@@ -186,7 +189,7 @@ then rerun. Installation may bootstrap cosign and prompt for sudo.
 | `selo receipt` | `receipt list` and `receipt show` render a receipt as a decision card — always including its integrity state — with `--format github` ready for a CI job summary or a PR comment; `receipt show` also takes `--pubkey`. A reusable workflow posts the card as a sticky PR comment (see [Surfacing receipts on pull requests](#surfacing-receipts-on-pull-requests)). |
 | `selo receipt export` | Re-signs a receipt as an **in-toto Statement v1** wrapped in a **DSSE** envelope (`--format in-toto`), so third parties can verify with standard tooling (cosign, slsa-verifier) without installing Selo. The signature covers the DSSE PAE over the exact statement bytes. `selo verify` accepts an envelope too. The native `receipt.json` is unchanged. |
 | Signed receipts | Ed25519 over canonical receipt JSON. `selo keys generate` writes a signing key (mode 0600), which Selo then **loads automatically** (`~/.selo/signing-key`) — no env var needed. Signing is fail-closed: with no key at all, `selo run` exits non-zero unless you pass `--dev` (ephemeral per-process key, stamped `key_mode: ephemeral`). Every receipt records `key_mode`, and binds the audited change (`diff_hash`), the effective policy (`policy_hash`), the build (`selo_version`), and the check-set semantics (`checks_version`) into the signed bytes. |
-| Pluggable signer | `SELO_SIGNER` picks where the key lives: `file` (default), `keychain` (seed in the OS keychain — `selo keys store --keychain`), or `command` (an external program signs; Selo holds no key at all — `SELO_SIGNER_COMMAND`). Only `command` with a non-extractable key moves the signer out of the agent's trust domain (ADR-008). Every receipt records the signed `key_source`, and a third party **enforces** that separation with `selo verify --require-keysource=command` — a receipt signed by the same user's `file` key is then rejected (ADR-008). |
+| Pluggable signer | `SELO_SIGNER` picks where the key lives: `file` (opt-in via `--allow-file-signer`), `keychain` (seed in the OS keychain — `selo keys store --keychain`), or `command` (an external program signs; Selo holds no key at all — `SELO_SIGNER_COMMAND`). Only `command` with a non-extractable key moves the signer out of the agent's trust domain (ADR-008). Every receipt records the signed `key_source`, and a third party **enforces** that separation with `selo verify --require-keysource=command` — a receipt signed by the same user's `file` key is then rejected (ADR-008). |
 | Trusted timestamp | `selo run --tsa <url>` obtains an **RFC3161 timestamp** over the receipt hash from an external authority (ADR-005), so the signing time cannot be back-dated. `selo receipt timestamp <id> --tsa <url>` retrofits one onto an existing receipt. `selo verify --tsa-ca <pem>` anchors the token to a trusted TSA (chain + timestamping EKU); `--require-tsa` gates on it. Fail-closed: an unreachable TSA fails the run unless `--tsa-soft` records the absence explicitly. |
 | Transparency log | `selo run --rekor <url>` logs the receipt hash in a **Sigstore Rekor** log (ADR-006), so a receipt cannot be equivocated or quietly withdrawn. Only the hash is published — Rekor stores the envelope/payload *hashes*, never the receipt, task name, or file paths. `selo verify --rekor-pubkey <pem>` recomputes the RFC 6962 inclusion proof to the checkpoint root and verifies the log's checkpoint signature; `--require-rekor` gates on it. |
 | Verified releases | Selo's own releases are signed and independently verifiable (ADR-002, ADR-003). Each ships `checksums.txt` (sorted SHA-256), `checksums.txt.sigstore.json` (cosign **keyless** signature over it — no long-lived key), and `multiple.intoto.jsonl` (**SLSA Build L3** provenance). `install.sh` verifies the checksum and the signature, pinning **both** the workflow identity and the OIDC issuer, and fails closed if either check fails or `cosign` is absent. Verify by hand with `cosign verify-blob` and `slsa-verifier` — see SECURITY.md "Verifying a release". A release gate also fails the build if a darwin binary lacks the Mach-O `LC_UUID` load command, which newer macOS dyld requires — integrity alone cannot prove a binary starts. |
@@ -491,7 +494,7 @@ Selo is v0.8 — one maintainer, moving deliberately. The near-term focus is the
 engine: tighter checks, and the pieces needed for anyone to verify a receipt
 independently. No accuracy claims until there is a dataset. See
 [CHANGELOG.md](CHANGELOG.md) for what shipped, and
-[What works](#what-works-in-v08) for the current capability list.
+[What works](#what-works-in-v09) for the current capability list.
 
 ## Development
 

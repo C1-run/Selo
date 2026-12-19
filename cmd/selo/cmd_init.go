@@ -78,6 +78,11 @@ forge:
     - "SOC2_COMPLIANT"
     - "SECURE_BY_DESIGN"
 
+  # signer_policy: "isolated" (default) requires an external command signer
+  # so the agent cannot mint its own clean receipt (ADR-008). "attributable"
+  # allows a file/keychain signer inside the agent's trust domain.
+  signer_policy: isolated
+
   # runner.mode: "mock" (placeholder echo; diagnostic only), "real" (configured
   # command), or "opencode" (discover and run the OpenCode binary). Anything else
   # is refused. Set a real runner before using selo run for actual agent work.

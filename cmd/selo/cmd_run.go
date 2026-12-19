@@ -28,7 +28,50 @@ var (
 	runRekorSoft             bool
 	runRequireCommandsPass   bool
 	runNoRequireCommandsPass bool
+	runAllowFileSigner       bool
+	runSignerPolicy          string
 )
+
+const (
+	signerPolicyIsolated     = "isolated"
+	signerPolicyAttributable = "attributable"
+)
+
+// resolveSignerSource returns the backend that will actually sign the receipt.
+// --signer wins over SELO_SIGNER; an unset value means the default file backend.
+func resolveSignerSource() string {
+	if s := strings.TrimSpace(runSigner); s != "" {
+		return strings.ToLower(s)
+	}
+	if s := strings.TrimSpace(os.Getenv("SELO_SIGNER")); s != "" {
+		return strings.ToLower(s)
+	}
+	return "file"
+}
+
+// checkSignerPolicy enforces ADR-008 at the CLI boundary. The default policy
+// requires the external `command` backend: a file/keychain key lives in the
+// agent's trust domain, so a YOLO agent could mint its own clean receipt.
+// `--dev` and --allow-file-signer are explicit, visible opt-outs for local work.
+func checkSignerPolicy(policy, source string, dev, allowFile bool) error {
+	switch strings.ToLower(strings.TrimSpace(policy)) {
+	case "", signerPolicyIsolated:
+		if dev {
+			return nil // ephemeral key is explicitly requested and stamped key_mode
+		}
+		if allowFile {
+			return nil
+		}
+		if source != "command" {
+			return fmt.Errorf("signer policy %q requires an external signer, but the resolved backend is %q: set SELO_SIGNER=command with SELO_SIGNER_COMMAND and SELO_SIGNER_PUBKEY (see scripts/selo-signer and docs/ci-witness/README.md), or pass --allow-file-signer to accept an attribution-only receipt on this machine", signerPolicyIsolated, source)
+		}
+		return nil
+	case signerPolicyAttributable:
+		return nil
+	default:
+		return fmt.Errorf("unknown --signer-policy %q (use %q or %q)", policy, signerPolicyIsolated, signerPolicyAttributable)
+	}
+}
 
 var runCmd = &cobra.Command{
 	Use:   "run [goal]",
@@ -36,7 +79,14 @@ var runCmd = &cobra.Command{
 	Long: `Creates a temporary task in the queue, processes it with the full safety
 pipeline (governor, scans, Pinocchio, GateChain), produces a receipt, and exits.
 
-Always produces a receipt — consistent with daemon behavior.`,
+Always produces a receipt — consistent with daemon behavior.
+
+Signer policy: by default the receipt must be signed by an external command
+backend (ADR-008). A file/keychain key sits in the agent's trust domain, so
+selo run fails closed until an external signer is configured. For local
+experiments, pass --allow-file-signer (receipt is attribution-only) or --dev
+(ephemeral key, stamped key_mode: ephemeral). Projects can pin the policy in
+config/selo.yaml with forge.signer_policy: isolated|attributable.`,
 	Args: cobra.ExactArgs(1),
 	RunE: runRunCmd,
 }
@@ -54,6 +104,8 @@ func init() {
 	runCmd.Flags().BoolVar(&runRekorSoft, "rekor-soft", false, "If the transparency log is unreachable, record the entry as absent instead of failing the run (ADR-006)")
 	runCmd.Flags().BoolVar(&runRequireCommandsPass, "require-commands-pass", false, "Force the required-commands gate on (on by default since v0.7.0): a configured command exiting non-zero overrides the verdict to FAILED_REQUIRED_COMMANDS.")
 	runCmd.Flags().BoolVar(&runNoRequireCommandsPass, "no-require-commands-pass", false, "Turn the required-commands gate off: a non-zero command exit is still recorded in the receipt (commands_ok / command_exit_codes) but does not fail the run. Restores the pre-v0.7.0 default.")
+	runCmd.Flags().BoolVar(&runAllowFileSigner, "allow-file-signer", false, "Accept a file/keychain signer inside the agent's trust domain (attribution only, not enforceable non-repudiation)")
+	runCmd.Flags().StringVar(&runSignerPolicy, "signer-policy", "", "Signer policy: isolated (default, requires external command signer) or attributable")
 }
 
 func runRunCmd(cmd *cobra.Command, args []string) error {
@@ -76,6 +128,16 @@ func runRunCmd(cmd *cobra.Command, args []string) error {
 	cfg := loadConfig(globalCfgFile, baseDir)
 	if err := validateConfig(cfg); err != nil {
 		return fmt.Errorf("invalid config: %w", err)
+	}
+
+	// Check the signer before queueing anything: a rejected run must not leave
+	// a task in the queue or a receipt that looks like a normal result.
+	policy := strings.TrimSpace(runSignerPolicy)
+	if policy == "" {
+		policy = strings.TrimSpace(cfg.Forge.SignerPolicy)
+	}
+	if err := checkSignerPolicy(policy, resolveSignerSource(), runDev, runAllowFileSigner); err != nil {
+		return err
 	}
 
 	qm := queue.NewQueueManager(baseDir)
