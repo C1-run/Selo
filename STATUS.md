@@ -3,7 +3,7 @@
 > Generated from `landing/status.json` by `tools/selo-site/gen-status.mjs`.
 > Do not edit by hand: edit the JSON, then run `node tools/selo-site/gen-status.mjs`.
 
-Updated: 2026-12-19 · Version: v0.8.0 · Stage: pre-PMF: design-partner search
+Updated: 2026-12-19 · Version: v0.8.1 · Stage: pre-PMF: design-partner search
 
 Selo is a signing layer for what AI coding agents do: policy checks before a change is accepted, and a signed receipt anyone can verify offline afterwards. This page lists what ships, what does not exist yet, what the security claims actually guarantee, and what is urgent.
 
@@ -28,15 +28,16 @@ Kill gate at day 90: three external teams with written compliance willingness. T
 - **Browser verifier and policy generator** — Verification and policy generation run locally in the browser on a Zig-compiled WebAssembly Ed25519 kernel, with a Web Crypto fallback. Evidence: `landing/verify-core.js`, `tools/selo-site/src/verify.zig`, `landing/verify.html`, `landing/policy.html`
 - **Verifiable release chain** — Four binaries, checksums.txt, cosign keyless signature, SLSA L3 provenance. install.sh verifies all three proofs and fails closed. Evidence: `.github/workflows/release.yml`, `install.sh`, `scripts/test-install.sh`
 - **CI on every push** — Go tests on ubuntu and macOS, plus a site job running Zig unit tests and the Playwright suites against the real server. Evidence: `.github/workflows/ci.yml`, `tools/selo-site/test/public.test.mjs`, `tools/selo-site/test/internal.test.mjs`
+- **MCP over HTTP/SSE** — selo mcp serve-http: JSON-RPC POST and SSE stream on loopback by default; bearer token required off-loopback, explicit CORS allowlist, 1 MiB body cap. Evidence: `internal/mcpserver/sse.go`, `cmd/selo/cmd_mcp.go`, `cmd/selo/cmd_mcp_test.go`
+- **One-command YOLO wrapper** — selo yolo runs Claude Code, Codex, or OpenCode with permission prompts disabled inside selo run's worktree; file signer refused unless explicitly acknowledged. Evidence: `cmd/selo/cmd_yolo.go`, `cmd/selo/cmd_yolo_test.go`, `internal/runner/runner.go`
 
 ## Not built
 
 | Priority | Item | Detail |
 | --- | --- | --- |
 | P0 | CI-witness signer | action.yml plus GitHub OIDC / cosign: the receipt is signed by the CI job, not the agent host. Without it, every receipt is signed on the same machine the agent ran on. |
-| P0 | One-command YOLO wrapper | selo run -- claude --dangerously-skip-permissions (or codex, opencode) with policy and a receipt and no extra setup. |
+| P0 | Default signer outside the agent's reach | The file backend keeps ~/.selo/signing-key on the agent host; keychain/command exist but are opt-in. Make an external signer the default so a YOLO receipt is not merely self-attested. |
 | P1 | Key rotation, multi-key trust, revocation | Today there is one key under ~/.selo or one SELO_SIGNER_COMMAND. No rotation, no revocation list. |
-| P1 | HTTP/SSE MCP endpoint | serve-http exists only in an uncommitted working tree. Untested and unshipped. |
 | P1 | Deploy the new site | selo.c1.run still serves the old single-page site. landing/ changes are not live yet (Cloudflare, owner). |
 | P2 | Hosted verify and receipt query API | Verification is local, in the CLI or the browser. There is no server-side verify endpoint and no queryable receipt log. |
 | P2 | SCITT / Agent Record profile | Receipts export as DSSE and in-toto statements, but there is no published SCITT transparency-service profile or cross-verification. |
@@ -59,7 +60,6 @@ Kill gate at day 90: three external teams with written compliance willingness. T
 
 - No OS sandbox. Containment is a git worktree only; docker and local strategies are refused. Selo limits what is accepted and recorded, not what the agent executes.
 - Key isolation is procedural. With the file backend, or any agent with host access, the agent can read the key or invoke the signer command.
-- No rotation or revocation. One key, no revocation list, no multi-key trust store.
 - Timestamps and Rekor are opt-in follow-up commands, not part of selo run. Offline runs record Timestamp: ABSENT.
 - The Zig WebAssembly verifier kernel is unaudited, and the project has a single maintainer.
 

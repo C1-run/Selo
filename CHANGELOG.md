@@ -6,8 +6,26 @@ for an early project — breaking config or receipt-schema changes bump the mino
 
 ## [Unreleased]
 
+## [0.8.1] — 2026-12-19
+
 ### Added
 
+- **`selo mcp serve-http` — the same MCP tools over HTTP/SSE.** `POST /mcp`
+  accepts JSON-RPC and returns JSON-RPC; `GET /mcp` is an SSE stream that emits
+  `connected` and stays open until the client disconnects; `GET /health` is a
+  liveness probe. Defaults to `127.0.0.1:8742` with no auth. A non-loopback bind
+  is refused unless `SELO_MCP_TOKEN` is set, and browser origins must be
+  explicitly allowlisted with `--allow-origin` (no wildcard CORS). Requests are
+  capped at 1 MiB, the token is compared in constant time, and the server sets
+  read-header/idle timeouts. Selo does not terminate TLS — put a TLS proxy in
+  front before exposing a token.
+- **`selo yolo [goal]` — one-command YOLO mode with a receipt.** Wraps Claude
+  Code, Codex, or OpenCode in `selo run` with permission prompts disabled. It
+  writes a short-lived runner shim and config, then delegates to the real
+  pipeline (worktree, policy, scans, test-integrity, signature). The file signer
+  is refused by default because the key is readable by the agent; use
+  `--signer command`/`keychain`, or `--allow-file-signer` to acknowledge an
+  attribution-only receipt. `--dry-run` prints the generated config and shim.
 - **Public transparency board.** `landing/transparency.html` renders
   `landing/status.json`: what ships (each item naming the files that implement
   it), what is not built with P0–P3 priorities, the security posture (holds,
@@ -16,6 +34,15 @@ for an early project — breaking config or receipt-schema changes bump the mino
   `tools/selo-site/gen-status.mjs`, and the site test suite fails if an
   evidence path is missing, if `STATUS.md` drifts, or if the page stops
   rendering the board. Footer links on every page now point to it.
+
+### Fixed
+
+- **The agent could invoke the external signer itself.** `SELO_SIGNER`,
+  `SELO_SIGNER_COMMAND`, and `SELO_SIGNER_PUBKEY` are now stripped from the
+  agent subprocess environment alongside `SELO_SIGNING_KEY`, so a YOLO agent
+  with host access cannot mint a receipt that claims a `command` key source.
+  `selo verify --require-keysource=command --pubkey <key>` remains the only
+  enforceable non-repudiation path (ADR-008).
 
 ## [0.8.0] — 2026-12-19
 

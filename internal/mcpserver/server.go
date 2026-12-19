@@ -12,7 +12,7 @@ import (
 )
 
 const protocolVersion = "2024-11-05"
-const serverVersion = "0.3.0"
+const serverVersion = "0.8.1"
 
 // Tool is a single MCP-exposed capability.
 type Tool struct {

@@ -87,6 +87,46 @@ Or add to your MCP config (`.mcp.json`, `.cursor/mcp.json`, `.kiro/settings/mcp.
 }
 ```
 
+### HTTP/SSE for remote MCP clients
+
+`selo mcp serve-http` exposes the same tools over HTTP. It binds to
+`127.0.0.1:8742` by default and needs no token on loopback:
+
+```json
+{ "mcpServers": { "selo": { "type": "sse", "url": "http://127.0.0.1:8742/mcp" } } }
+```
+
+A non-loopback bind requires `SELO_MCP_TOKEN` (bearer auth, constant-time
+comparison); browser callers additionally need `--allow-origin https://your-app`
+— there is no wildcard CORS. Requests are capped at 1 MiB. Selo does not
+terminate TLS: put a TLS reverse proxy in front before sending a token over a
+network. `GET /health` is a liveness probe.
+
+## YOLO mode, but witnessed
+
+`selo yolo` is the one-command version of running an agent with no permission
+prompts. The agent runs in Selo's throwaway worktree; Selo runs the real policy,
+limits, secret scan and test-integrity checks and signs a receipt:
+
+```bash
+# Team/CI use: the signer sits outside the agent's reach
+SELO_SIGNER=command SELO_SIGNER_COMMAND="op run -- selo-sign" \
+SELO_SIGNER_PUBKEY=<base64> selo yolo "fix the login bug" --agent claude
+
+# Local experiment: attribution only, explicitly acknowledged
+selo yolo "add a health endpoint" --agent codex --allow-file-signer
+
+# See what it would run without running it
+selo yolo "refactor X" --agent opencode --dry-run
+```
+
+Be honest about what this is: the agent has your user's privileges and Selo
+does **not** provide an OS sandbox — containment is a git worktree. With the
+default `file` signer the agent can read `~/.selo/signing-key`, so the receipt
+is attributable but not enforceably non-repudiable. Use the `command` signer
+and verify with `selo verify --pubkey <pinned> --require-keysource=command` when
+the receipt has to convince someone outside your machine (ADR-008).
+
 ## Why Selo
 
 - **Contained.** Every task runs in a throwaway git worktree — the agent never touches your checkout.

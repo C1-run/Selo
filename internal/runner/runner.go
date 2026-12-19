@@ -39,6 +39,11 @@ const (
 var signingEnvDenylist = map[string]bool{
 	"SELO_SIGNING_KEY":         true,
 	"SELO_ALLOW_EPHEMERAL_KEY": true,
+	// A YOLO agent with host access must not be able to invoke the external
+	// signer itself and mint a receipt that claims a trusted key source.
+	"SELO_SIGNER":         true,
+	"SELO_SIGNER_COMMAND": true,
+	"SELO_SIGNER_PUBKEY":  true,
 }
 
 // agentEnv returns the host environment with signing material removed, so the
