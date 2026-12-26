@@ -1,0 +1,12 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "selo-guard",
+  "version": "1.0.0",
+  "description": "Guard agent tool calls with Selo policy: block forbidden files and force pushes, and verify signed receipts before shipping.",
+  "extensions": {
+    "ai.capy": {
+      "displayName": "Selo Guard",
+      "hooks": "./hooks.ts"
+    }
+  }
+}
